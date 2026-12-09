@@ -282,61 +282,169 @@
   }
 
   /* ---------- calculator (stations) ---------- */
+  // [id, назва, Вт, група, годин роботи за відключення (null = весь час), шпаргалка-коефіцієнт роботи (duty), множник пуску, heavy (вмикається по черзі), DC/USB]
   var APPL = [
-    ["Роутер / ONU", 15, 15, 15], ["Смартфон (заряджання)", 20, 15, 20], ["Ноутбук", 65, 65, 65], ["ПК з монітором", 300, 300, 300],
-    ["Телевізор", 100, 100, 100], ["LED-лампа", 10, 10, 10], ["Газовий котел", 120, 120, 120], ["Циркуляційний насос", 60, 60, 60],
-    ["Холодильник", 150, 60, 700], ["Насос свердловини", 1000, 1000, 3000], ["Мікрохвильовка", 1300, 1300, 1300],
-    ["Електрочайник", 2000, 2000, 2000], ["Кавомашина", 1400, 1400, 1400], ["Мультиварка", 800, 800, 800], ["Обігрівач", 1500, 1500, 1500],
-    ["Камера відеоспостереження", 8, 8, 8]
-  ]; // [назва, Вт у роботі, Вт у середньому за годину (для ємності), Вт на пуску]
-  var calcState = load("jb_calc", { on: {}, w: {}, n: {}, hours: 4 });
-  function viewCalc(c) {
-    var h = tabs(c, "calc") + '<h1>Калькулятор станції</h1><p class="sub">Відміть, що клієнт вмикатиме одночасно. Потужність можна змінити: візьми з наклейки приладу.</p><div class="card">';
-    APPL.forEach(function (a, i) {
-      var on = !!calcState.on[i], w = calcState.w[i] || a[1], n = calcState.n[i] || 1;
-      h += '<div class="calc-row"><label><input type="checkbox" data-i="' + i + '"' + (on ? " checked" : "") + "><span>" + a[0] + (a[3] > a[1] ? " <small>пуск ≈ " + fmt(a[3] * (w / a[1])) + " Вт</small>" : "") + '</span></label><input type="number" min="1" data-w="' + i + '" value="' + w + '"><small>Вт</small><input type="number" min="1" max="20" style="width:46px" data-n="' + i + '" value="' + n + '"><small>шт</small></div>';
+    ["router", "Wi-Fi роутер", 12, "Зв'язок і робота", null, 1, 1, false, true],
+    ["onu", "Оптичний термінал (ONU)", 6, "Зв'язок і робота", null, 1, 1, false, true],
+    ["starlink", "Starlink", 75, "Зв'язок і робота", null, 1, 1, false, false],
+    ["phone", "Заряджання телефона", 15, "Зв'язок і робота", 2, 1, 1, false, true],
+    ["laptop", "Ноутбук", 65, "Зв'язок і робота", 6, 1, 1, false, false],
+    ["glaptop", "Ігровий ноутбук", 180, "Зв'язок і робота", 4, 1, 1, false, false],
+    ["pc", "Офісний ПК + монітор", 180, "Зв'язок і робота", 6, 1, 1, false, false],
+    ["gpc", "Ігровий ПК + монітор", 500, "Зв'язок і робота", 4, 1, 1, false, false],
+    ["led", "LED-лампа", 10, "Світло й опалення", 5, 1, 1, false, false],
+    ["boiler", "Газовий котел (автоматика + насос)", 100, "Світло й опалення", null, 1, 1.5, false, false],
+    ["circ", "Циркуляційний насос", 50, "Світло й опалення", null, 1, 2, false, false],
+    ["blanket", "Електроковдра", 80, "Світло й опалення", 6, 0.6, 1, false, false],
+    ["heater", "Обігрівач", 1500, "Світло й опалення", 2, 0.7, 1, true, false],
+    ["fridge", "Холодильник", 120, "Кухня", null, 0.5, 3, false, false],
+    ["kettle", "Електрочайник", 2000, "Кухня", 0.1, 1, 1, true, false],
+    ["micro", "Мікрохвильовка", 1200, "Кухня", 0.15, 1, 1, true, false],
+    ["cooker", "Мультиварка", 800, "Кухня", 0.75, 0.7, 1, true, false],
+    ["coffee", "Кавомашина", 1300, "Кухня", 0.1, 1, 1, true, false],
+    ["tv", "Телевізор", 80, "Побут і медіа", 4, 1, 1, false, false],
+    ["fan", "Вентилятор", 40, "Побут і медіа", 4, 1, 1, false, false],
+    ["cam", "Камера / відеореєстратор", 10, "Побут і медіа", null, 1, 1, false, true],
+    ["aqua", "Акваріум", 30, "Побут і медіа", null, 1, 1, false, false],
+    ["cpap", "CPAP / медичний прилад", 50, "Побут і медіа", 8, 1, 1, false, false],
+    ["fen", "Фен", 1500, "Побут і медіа", 0.15, 1, 1, true, false],
+    ["pump", "Насос свердловини", 1000, "Будинок і дача", 0.5, 1, 3, true, false],
+    ["tool", "Електроінструмент (дриль)", 800, "Будинок і дача", 0.3, 1, 2, true, false],
+    ["carfridge", "Автохолодильник", 50, "Будинок і дача", null, 0.5, 1, false, true],
+    ["projector", "Проектор", 150, "Будинок і дача", 3, 1, 1, false, false]
+  ];
+  var PRESETS = [
+    ["🏢 Блекаут у квартирі", { router: 1, onu: 1, phone: 2, laptop: 1, led: 2, tv: 1 }, 4],
+    ["🔥 Котел", { boiler: 1, circ: 1, router: 1, led: 1 }, 8],
+    ["💻 Робота з дому", { router: 1, onu: 1, laptop: 1, phone: 1, led: 1 }, 8],
+    ["🧊 Холодильник і кухня", { fridge: 1, kettle: 1, micro: 1, router: 1, led: 1 }, 8],
+    ["🏡 Приватний будинок", { boiler: 1, circ: 1, fridge: 1, pump: 1, router: 1, led: 3, tv: 1 }, 12],
+    ["⛺ Дача і похід", { phone: 2, led: 2, carfridge: 1, projector: 1 }, 24]
+  ];
+  var EFF = 0.85, RESERVE = 1, POWER_RESERVE = 1.15;
+  var calc = load("jb_calc2", { q: {}, w: {}, h: {}, hours: 4, custom: [], search: "" });
+  function allAppl() { return APPL.concat(calc.custom.map(function (c) { return [c.id, c.name, c.w, "Свої прилади", c.h, 1, 1, c.w >= 1000, false]; })); }
+  function aW(a) { return calc.w[a[0]] || a[2]; }
+  function aH(a) { var H = calc.hours; var h = calc.h[a[0]] != null ? calc.h[a[0]] : (a[4] == null ? H : a[4]); return Math.min(h, H); }
+
+  function calcNumbers() {
+    var energy = 0, run = 0, heavyMax = 0, peakExtra = 0, items = [];
+    allAppl().forEach(function (a) {
+      var q = calc.q[a[0]] || 0; if (!q) return;
+      var w = aW(a), h = aH(a);
+      energy += w * q * h * a[5];
+      if (a[7]) heavyMax = Math.max(heavyMax, w); else run += w * q;
+      peakExtra = Math.max(peakExtra, w * (a[6] - 1));
+      items.push({ a: a, q: q, w: w, h: h });
     });
-    h += '<div class="field"><span>Скільки годин немає світла:</span><input type="number" min="1" max="72" id="hrs" value="' + calcState.hours + '"></div></div><div id="cres"></div><div id="crec"></div>';
-    shell("Калькулятор", true, h);
-    $app.querySelectorAll("[data-i]").forEach(function (el) { el.onchange = function () { calcState.on[el.getAttribute("data-i")] = el.checked; recalc(c); }; });
-    $app.querySelectorAll("[data-w]").forEach(function (el) { el.oninput = function () { calcState.w[el.getAttribute("data-w")] = Math.max(1, +el.value || 1); recalc(c); }; });
-    $app.querySelectorAll("[data-n]").forEach(function (el) { el.oninput = function () { calcState.n[el.getAttribute("data-n")] = Math.max(1, +el.value || 1); recalc(c); }; });
-    document.getElementById("hrs").oninput = function () { calcState.hours = Math.max(1, +this.value || 1); recalc(c); };
-    recalc(c);
+    var simult = run + heavyMax;
+    return {
+      items: items, simult: simult,
+      needP: Math.ceil(simult * POWER_RESERVE / 50) * 50,
+      needPeak: Math.round(simult + peakExtra),
+      avgW: energy / calc.hours,
+      needWh: Math.ceil(energy / EFF * RESERVE / 10) * 10
+    };
   }
-  function recalc(c) {
-    save("jb_calc", calcState);
-    var run = 0, avg = 0, startExtra = 0, any = false;
-    APPL.forEach(function (a, i) {
-      if (!calcState.on[i]) return; any = true;
-      var k = (calcState.w[i] || a[1]) / a[1], n = calcState.n[i] || 1;
-      run += a[1] * k * n; avg += a[2] * k * n;
-      startExtra = Math.max(startExtra, (a[3] - a[1]) * k);
+
+  function viewCalc(c) {
+    var h = tabs(c, "calc") + '<h1>Калькулятор станції</h1><p class="sub">Відміть прилади клієнта і скільки годин немає світла. Одразу покажемо наші станції, які впораються.</p>';
+    h += '<div class="card"><h3 style="margin-top:0">1. Для чого станція</h3><div class="chips">' + PRESETS.map(function (p, i) { return '<button class="chip" data-pre="' + i + '">' + p[0] + "</button>"; }).join("") + '</div><p class="sub" style="font-size:13px;margin:0">Швидкий старт: далі все можна змінити.</p></div>';
+    h += '<div class="card"><h3 style="margin-top:0">2. Скільки триває відключення: <span id="hv" style="color:var(--red)">' + calc.hours + ' год</span></h3><input type="range" id="hr" min="1" max="48" value="' + calc.hours + '" style="width:100%;accent-color:var(--red)"><div class="chips">' + [2, 4, 8, 12, 24, 48].map(function (x) { return '<button class="chip' + (calc.hours === x ? " on" : "") + '" data-hrs="' + x + '">' + x + " год</button>"; }).join("") + "</div></div>";
+    h += '<div class="card"><h3 style="margin-top:0">3. Що буде працювати</h3><div class="search" style="margin:0 0 10px"><input id="as" placeholder="Пошук приладу" value="' + esc(calc.search) + '"></div><div id="al"></div>' +
+      '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><b style="font-size:14px">Немає приладу? Додай свій</b><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="cn" placeholder="Назва" style="flex:2;min-width:120px;padding:10px;border:1px solid var(--line);border-radius:10px"><input id="cw" type="number" placeholder="Вт" style="width:80px;padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn" id="ca" style="padding:10px 14px">Додати</button></div></div></div>';
+    h += '<div id="set"></div><div id="cres"></div><div id="crec"></div>';
+    h += '<div class="note ex" style="font-size:13px"><b>Як рахуємо.</b> Ємність: потужність × години × кількість, ділимо на ККД 0,85. Холодильник і автохолодильник працюють циклами (≈50% часу). Чайник, мікрохвильовка, фен, насос вмикаються по черзі, тому в потужності враховуємо лише найпотужніший з них. Потужність станції беремо з запасом 15%. Пуск холодильника ≈3×, насоса ≈3×. Розрахунок орієнтовний: точні цифри на табличці приладу.</div>';
+    shell("Калькулятор", true, h);
+    $app.querySelectorAll("[data-pre]").forEach(function (b) { b.onclick = function () { var p = PRESETS[+b.getAttribute("data-pre")]; calc.q = JSON.parse(JSON.stringify(p[1])); calc.hours = p[2]; calc.h = {}; save("jb_calc2", calc); viewCalc(c); toast(p[0].replace(/^\S+\s/, "") + ": прилади відмічено"); }; });
+    var hr = document.getElementById("hr");
+    hr.oninput = function () { calc.hours = +hr.value; document.getElementById("hv").textContent = calc.hours + " год"; $app.querySelectorAll("[data-hrs]").forEach(function (x) { x.classList.toggle("on", +x.getAttribute("data-hrs") === calc.hours); }); renderSet(c); recalc(c); };
+    $app.querySelectorAll("[data-hrs]").forEach(function (b) { b.onclick = function () { calc.hours = +b.getAttribute("data-hrs"); hr.value = calc.hours; hr.oninput(); }; });
+    var as = document.getElementById("as"); as.oninput = function () { calc.search = as.value; renderAppl(c); };
+    document.getElementById("ca").onclick = function () {
+      var n = document.getElementById("cn").value.trim(), w = +document.getElementById("cw").value;
+      if (!n || !w) { toast("Введи назву і потужність"); return; }
+      var id = "c" + Date.now(); calc.custom.push({ id: id, name: n, w: w, h: null }); calc.q[id] = 1; save("jb_calc2", calc); viewCalc(c);
+    };
+    renderAppl(c); renderSet(c); recalc(c);
+  }
+
+  function renderAppl(c) {
+    var s = norm(calc.search || ""), groups = {};
+    allAppl().forEach(function (a) { if (s && norm(a[1]).indexOf(s) < 0) return; (groups[a[3]] = groups[a[3]] || []).push(a); });
+    var h = "";
+    Object.keys(groups).forEach(function (g) {
+      h += '<div style="font-size:13px;font-weight:700;color:var(--mute);margin:12px 0 6px">' + esc(g) + '</div><div class="atiles">';
+      groups[g].forEach(function (a) {
+        var q = calc.q[a[0]] || 0;
+        h += '<div class="atile' + (q ? " on" : "") + '" data-tog="' + a[0] + '"><span class="an">' + esc(a[1]) + '</span><span class="aw">' + fmt(aW(a)) + " Вт</span>" +
+          (q ? '<span class="aq"><button data-m="' + a[0] + '">−</button><b>' + q + '</b><button data-p="' + a[0] + '">+</button></span>' : "") + "</div>";
+      });
+      h += "</div>";
     });
-    var needP = Math.ceil(run * 1.25 / 50) * 50, needPeak = run + startExtra, energy = avg * calcState.hours / 0.85;
-    var res = document.getElementById("cres"), rec = document.getElementById("crec");
-    if (!any) { res.innerHTML = '<div class="res">Відміть прилади вище 👆</div>'; rec.innerHTML = ""; return; }
-    res.innerHTML = '<div class="res"><div class="grid3"><div><span>Одночасно</span><div class="big">' + fmt(run) + ' Вт</div></div><div><span>Потрібна потужність</span><div class="big">' + fmt(needP) + ' Вт</div></div><div><span>Ємність на ' + calcState.hours + ' год</span><div class="big">' + fmt(energy) + " Вт·год</div></div></div>" + (startExtra > 0 ? '<div style="font-size:13px;opacity:.8;margin-top:8px;text-align:center">Пуск: станція має витримати ≈ ' + fmt(needPeak) + " Вт (пікова потужність)</div>" : "") + "</div>";
-    var fit = c.sku.filter(function (s) { var pk = s.spec.peak || s.spec.power; return s.spec.power >= needP && pk >= needPeak; });
-    var full = fit.filter(function (s) { return s.spec.cap * 0.85 >= avg * calcState.hours; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || a.rank - b.rank; });
-    var h = "<h2>Що запропонувати</h2>";
-    if (!fit.length) h += '<div class="note warn">Жодна станція з топу не потягне таке навантаження одночасно. Розділи прилади (не вмикати все разом) або дивись потужніші моделі на сайті.</div>';
+    document.getElementById("al").innerHTML = h || '<div class="empty">Не знайшов. Додай свій прилад нижче.</div>';
+    $app.querySelectorAll("[data-tog]").forEach(function (el) { el.onclick = function (e) { if (e.target.tagName === "BUTTON") return; var id = el.getAttribute("data-tog"); calc.q[id] = calc.q[id] ? 0 : 1; upd(c); }; });
+    $app.querySelectorAll("[data-p]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-p"); calc.q[id] = Math.min(20, (calc.q[id] || 0) + 1); upd(c); }; });
+    $app.querySelectorAll("[data-m]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-m"); calc.q[id] = Math.max(0, (calc.q[id] || 0) - 1); upd(c); }; });
+  }
+  function upd(c) { save("jb_calc2", calc); renderAppl(c); renderSet(c); recalc(c); }
+
+  function renderSet(c) {
+    var n = calcNumbers(), el = document.getElementById("set");
+    if (!n.items.length) { el.innerHTML = ""; return; }
+    var h = '<div class="card"><h3 style="margin-top:0">Набір клієнта</h3><p class="sub" style="font-size:13px;margin:0 0 6px">Можна змінити потужність і скільки годин прилад реально працює.</p>';
+    n.items.forEach(function (it) {
+      h += '<div class="calc-row"><label><span>' + esc(it.a[1]) + (it.q > 1 ? " × " + it.q : "") + (it.a[5] < 1 ? ' <small>циклами</small>' : "") + (it.a[7] ? ' <small>по черзі</small>' : "") + '</span></label><input type="number" min="1" data-sw="' + it.a[0] + '" value="' + it.w + '"><small>Вт</small><input type="number" min="0.1" step="0.5" max="48" style="width:56px" data-sh="' + it.a[0] + '" value="' + (Math.round(it.h * 10) / 10) + '"><small>год</small></div>';
+    });
+    el.innerHTML = h + "</div>";
+    el.querySelectorAll("[data-sw]").forEach(function (i) { i.onchange = function () { calc.w[i.getAttribute("data-sw")] = Math.max(1, +i.value || 1); save("jb_calc2", calc); renderAppl(c); recalc(c); }; });
+    el.querySelectorAll("[data-sh]").forEach(function (i) { i.onchange = function () { calc.h[i.getAttribute("data-sh")] = Math.max(0.1, +i.value || 0.1); save("jb_calc2", calc); recalc(c); }; });
+  }
+
+  function recalc(c) {
+    save("jb_calc2", calc);
+    var n = calcNumbers(), res = document.getElementById("cres"), rec = document.getElementById("crec");
+    var bar = document.getElementById("cbar");
+    if (!bar) { bar = document.createElement("div"); bar.id = "cbar"; bar.className = "cbar"; document.getElementById("app").appendChild(bar); }
+    if (!n.items.length) { bar.style.display = "none"; res.innerHTML = '<div class="res">Обери сценарій або відміть прилади 👆</div>'; rec.innerHTML = ""; return; }
+    bar.style.display = "flex";
+    bar.innerHTML = '<div><b>' + fmt(n.needWh) + ' Вт·год · ' + fmt(n.needP) + ' Вт</b><span>' + n.items.length + ' прил. · ' + calc.hours + ' год</span></div><button class="btn" style="padding:10px 16px">Станції ↓</button>';
+    bar.querySelector("button").onclick = function () { document.getElementById("cres").scrollIntoView({ behavior: "smooth" }); };
+    res.innerHTML = '<div class="res"><div style="text-align:center;font-size:13px;opacity:.75">Клієнту потрібна станція</div><div class="grid3" style="margin-top:8px"><div><span>Ємність від</span><div class="big">' + fmt(n.needWh) + ' Вт·год</div></div><div><span>Потужність від</span><div class="big">' + fmt(n.needP) + ' Вт</div></div><div><span>Пік від</span><div class="big">' + fmt(n.needPeak) + ' Вт</div></div></div><div style="font-size:12px;opacity:.7;text-align:center;margin-top:8px">У середньому споживає ≈ ' + fmt(n.avgW) + " Вт, відключення " + calc.hours + " год</div></div>";
+    var fit = c.sku.filter(function (s) { var pk = s.spec.peak || s.spec.power; return s.spec.power >= n.needP && pk >= n.needPeak; });
+    var full = fit.filter(function (s) { return s.spec.cap * EFF >= n.needWh * EFF / RESERVE * 1.0 && s.spec.cap >= n.needWh; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || a.spec.power - b.spec.power || a.rank - b.rank; });
+    var h = "<h2>Наші станції для клієнта</h2>", pick = [];
+    if (!fit.length) h += '<div class="note warn">Жодна станція з топу не потягне це одночасно. Порадь вмикати потужні прилади по черзі або дивись потужніші моделі на сайті.</div>';
     else if (!full.length) {
-      var big = fit.sort(function (a, b) { return b.spec.cap - a.spec.cap; }).slice(0, 3);
-      h += '<div class="note warn">Потужність є, але на ' + calcState.hours + " год ємності жодної моделі з топу не вистачить. Пропонуй найбільшу + сонячну панель або додаткову батарею.</div>";
-      h += skuRows(c, big, avg);
+      pick = fit.sort(function (a, b) { return b.spec.cap - a.spec.cap; }).slice(0, 3);
+      h += '<div class="note warn">Потужності вистачає, але на ' + calc.hours + " год ємності жодної моделі з топу не досить. Пропонуй найбільшу + додаткову батарею або сонячну панель, чи скороти години роботи приладів.</div>" + skuRows(c, pick, n);
     } else {
-      var tight = full[0], spare = full.filter(function (s) { return s.spec.cap >= tight.spec.cap * 1.3; })[0];
-      h += '<p class="sub">Варіант «впритул» і «з запасом». Час роботи рахується при твоєму навантаженні.</p>' + skuRows(c, [tight].concat(spare ? [spare] : []), avg);
-      var others = full.filter(function (s) { return s !== tight && s !== spare; }).slice(0, 4);
-      if (others.length) h += "<h3>Також підходять</h3>" + skuRows(c, others, avg);
+      var tight = full[0], spare = full.filter(function (s) { return s.spec.cap >= tight.spec.cap * 1.3; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || a.rank - b.rank; })[0];
+      pick = [tight].concat(spare ? [spare] : []);
+      h += '<p class="sub">Час роботи рахується при наборі клієнта.</p>' + skuRows(c, [tight], n, "Впритул") + (spare ? skuRows(c, [spare], n, "З запасом") : "");
+      var others = full.filter(function (s) { return pick.indexOf(s) < 0; }).sort(function (a, b) { return a.rank - b.rank; }).slice(0, 5);
+      if (others.length) h += "<h3>Також підходять</h3>" + skuRows(c, others, n);
+    }
+    if (pick.length) {
+      h += '<div class="card"><b>Не забудь запропонувати</b><ul class="pl"><li>Easy Care: заміна, якщо ремонт довше 10 днів (≈10% ціни)</li><li>ТехноРятівник: падіння, волога, удари (≈12%)</li>' +
+        (calc.hours >= 8 ? "<li>Сонячна панель або додаткова батарея: відключення довге</li>" : "") + (n.items.length > 2 ? "<li>Подовжувач, якщо розеток у станції мало</li>" : "") + "</ul></div>";
+      h += '<button class="btn block" id="cp">📋 Скопіювати розрахунок для клієнта</button>';
     }
     rec.innerHTML = h;
+    var cp = document.getElementById("cp");
+    if (cp) cp.onclick = function () {
+      var t = "Розрахунок зарядної станції\nПрилади: " + n.items.map(function (it) { return it.a[1] + (it.q > 1 ? " ×" + it.q : ""); }).join(", ") +
+        "\nВідключення: " + calc.hours + " год\nПотрібно: від " + fmt(n.needWh) + " Вт·год, потужність від " + fmt(n.needP) + " Вт\n\n" +
+        pick.map(function (s, i) { return (i === 0 ? "Варіант 1 (впритул): " : "Варіант 2 (з запасом): ") + s.name + ", " + fmt(s.spec.cap) + " Вт·год / " + fmt(s.spec.power) + " Вт, пропрацює ≈ " + hrsTxt(s.spec.cap * EFF / Math.max(n.avgW, 1)) + "\n" + s.url; }).join("\n\n") +
+        "\n\nРаджу додати Easy Care: якщо ремонт триває понад 10 днів, отримуєте заміну.";
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Скопійовано, встав у чат клієнту"); }).catch(function () { toast("Не вдалось скопіювати"); });
+    };
   }
-  function skuRows(c, list, avg) {
-    return '<div class="list">' + list.map(function (s) {
-      var hrs = s.spec.cap * 0.85 / Math.max(avg, 1);
-      return '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><b>' + esc(s.name) + "</b><span>" + fmt(s.spec.cap) + " Вт·год · " + fmt(s.spec.power) + " Вт · " + String(s.spec.kg).replace(".", ",") + ' кг</span></span><span class="badge red">≈ ' + (hrs >= 10 ? fmt(hrs) : hrs.toFixed(1).replace(".", ",")) + " год</span></button>";
+  function hrsTxt(h) { return h >= 10 ? fmt(h) + " год" : h.toFixed(1).replace(".", ",") + " год"; }
+  function skuRows(c, list, n, label) {
+    return (label ? '<div style="font-size:13px;font-weight:700;color:var(--red);margin:10px 0 -4px">' + label + "</div>" : "") + '<div class="list">' + list.map(function (s) {
+      var hrs = s.spec.cap * EFF / Math.max(n.avgW, 1);
+      return '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><b>' + esc(s.name) + "</b><span>" + fmt(s.spec.cap) + " Вт·год · " + fmt(s.spec.power) + " Вт · " + String(s.spec.kg).replace(".", ",") + ' кг</span></span><span class="badge red">≈ ' + hrsTxt(hrs) + "</span></button>";
     }).join("") + "</div>";
   }
 

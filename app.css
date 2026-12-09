@@ -165,3 +165,17 @@ mark{background:#FFE58A;padding:0 2px;border-radius:3px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 @media (max-width:420px){.specs{grid-template-columns:1fr}.hero img{width:84px;height:84px}h1{font-size:21px}}
+
+/* калькулятор: плитки приладів */
+.atiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.atile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;background:#fff;user-select:none}
+.atile:hover{border-color:#bdbdbd}
+.atile.on{border-color:var(--red);background:#FFF5F5}
+.atile .an{font-size:14px;font-weight:600;line-height:1.25}
+.atile .aw{font-size:12px;color:var(--mute)}
+.atile .aq{display:flex;align-items:center;gap:10px;margin-top:6px}
+.atile .aq button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:16px;line-height:1}
+.chip{cursor:pointer}
+.cbar{position:fixed;left:12px;right:12px;bottom:76px;z-index:25;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.12);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:836px;margin:0 auto}
+.cbar span{display:block;font-size:12px;color:var(--mute)}
+@media (min-width:900px){.cbar{bottom:16px}}

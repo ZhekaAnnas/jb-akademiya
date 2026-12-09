@@ -136,7 +136,7 @@
     h += '<div class="grid">';
     CATS.forEach(function (c) {
       var p = catProgress(c);
-      h += '<button class="tile" onclick="location.hash=\'#/c/' + c.id + '\'"><span class="ic">' + c.icon + "</span><b>" + esc(c.title) + '</b><span class="meta">' + c.lessons.length + " уроків · " + c.sku.length + " SKU</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta">Пройдено ' + p + "%</span></button>";
+      h += '<button class="tile" onclick="location.hash=\'#/c/' + c.id + '\'"><span class="ic">' + c.icon + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + (c.sku.length ? " · " + c.sku.length + " SKU" : "") + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta">Пройдено ' + p + "%</span></button>";
     });
     (JB.SOON || []).filter(function (s) { return !cat(s.id); }).forEach(function (s) { h += '<div class="tile soon"><span class="ic">' + s.icon + "</span><b>" + esc(s.title) + "</b></div>"; });
     h += "</div>";
@@ -145,10 +145,12 @@
     sq.onkeydown = function (e) { if (e.key === "Enter" && sq.value.trim()) go("#/search/" + encodeURIComponent(sq.value.trim())); };
   }
 
+  function uroky(n) { var m10 = n % 10, m100 = n % 100; return n + (m10 === 1 && m100 !== 11 ? " урок" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? " уроки" : " уроків"); }
+
   /* ---------- category ---------- */
   var TABS = [["learn", "📚 Навчання"], ["sku", "🏆 Топ SKU"], ["calc", "🧮 Калькулятор"], ["cheat", "⚡ Шпаргалка"], ["obj", "💬 Заперечення"], ["exam", "🎯 Іспит"]];
   function tabs(c, on) {
-    return '<div class="tabs">' + TABS.filter(function (t) { return t[0] !== "calc" || c.id === "stations"; }).map(function (t) {
+    return '<div class="tabs">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations") && (t[0] !== "sku" || (c.sku && c.sku.length)); }).map(function (t) {
       return '<button class="tab' + (t[0] === on ? " on" : "") + '" onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
     }).join("") + "</div>";
   }
@@ -250,12 +252,12 @@
     var segs = c.segments ? [["all", "Усі"]].concat(c.segments) : SEG;
     if (!segs.some(function (g) { return g[0] === skuFilter; })) skuFilter = "all";
     var order = c.segments ? c.segments.map(function (g) { return g[0]; }) : [];
-    var list = c.sku.filter(function (s) { return skuFilter === "all" || segOf(c, s) === skuFilter; }).sort(function (a, b) { return (order.indexOf(a.seg) - order.indexOf(b.seg)) || a.rank - b.rank; });
-    var h = tabs(c, "sku") + '<h1>Топ SKU</h1><p class="sub">Порядок за популярністю на Hotline. Усі моделі є на justbuy.com.ua. Ціну й наявність дивись на сайті.</p>';
+    var list = c.sku.filter(function (s) { return skuFilter === "all" || segOf(c, s) === skuFilter; }).sort(function (a, b) { return (order.indexOf(a.seg) - order.indexOf(b.seg)) || (a.rank||99) - (b.rank||99); });
+    var h = tabs(c, "sku") + '<h1>Топ SKU</h1><p class="sub">Порядок за популярністю на Hotline; «Асортимент JB» означає модель, якої немає в топі Hotline, але вона є в нас. Усі моделі є на justbuy.com.ua. Ціну й наявність дивись на сайті.</p>';
     h += '<div class="chips">' + segs.map(function (s) { return '<button class="chip' + (skuFilter === s[0] ? " on" : "") + '" data-f="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>";
     h += '<div class="list">';
     list.forEach(function (s) {
-      h += '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><span class="rank">#' + s.rank + (c.segments ? " " + esc(segLabel(c, s)) : "") + "</span><b>" + esc(s.name) + "</b><span>" + esc(skuLine(s)) + "</span></span></button>";
+      h += '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><span class="rank">' + (s.rank ? '#' + s.rank : 'Асортимент JB ·') + (c.segments ? " " + esc(segLabel(c, s)) : "") + "</span><b>" + esc(s.name) + "</b><span>" + esc(skuLine(s)) + "</span></span></button>";
     });
     h += "</div>";
     shell("Топ SKU", true, h);
@@ -265,7 +267,7 @@
   function viewSkuOne(c, id) {
     var s = c.sku.filter(function (x) { return x.id === id; })[0]; if (!s) return go("#/c/" + c.id + "/sku");
     var p = s.spec || {};
-    var h = tabs(c, "sku") + '<div class="card"><div class="hero"><img src="' + esc(s.img) + '" alt=""><div><span class="rank">#' + s.rank + " на Hotline" + (c.segments ? " · " + esc(segLabel(c, s)) : "") + "</span><h1 style=\"margin:4px 0\">" + esc(s.name) + '</h1><span class="sub">Код ' + esc(s.code) + "</span></div></div>";
+    var h = tabs(c, "sku") + '<div class="card"><div class="hero"><img src="' + esc(s.img) + '" alt=""><div><span class="rank">' + (s.rank ? '#' + s.rank + " на Hotline" : "Асортимент JB") + (c.segments ? " · " + esc(segLabel(c, s)) : "") + "</span><h1 style=\"margin:4px 0\">" + esc(s.name) + '</h1><span class="sub">Код ' + esc(s.code) + "</span></div></div>";
     if (s.facts) h += '<div class="specs">' + s.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>";
     else h += '<div class="specs">' +
       "<div><span>Ємність</span><b>" + fmt(p.cap) + " Вт·год</b></div>" +
@@ -419,17 +421,17 @@
     bar.querySelector("button").onclick = function () { document.getElementById("cres").scrollIntoView({ behavior: "smooth" }); };
     res.innerHTML = '<div class="res"><div style="text-align:center;font-size:13px;opacity:.75">Клієнту потрібна станція</div><div class="grid3" style="margin-top:8px"><div><span>Ємність від</span><div class="big">' + fmt(n.needWh) + ' Вт·год</div></div><div><span>Потужність від</span><div class="big">' + fmt(n.needP) + ' Вт</div></div><div><span>Пік від</span><div class="big">' + fmt(n.needPeak) + ' Вт</div></div></div><div style="font-size:12px;opacity:.7;text-align:center;margin-top:8px">У середньому споживає ≈ ' + fmt(n.avgW) + " Вт, відключення " + calc.hours + " год</div></div>";
     var fit = c.sku.filter(function (s) { var pk = s.spec.peak || s.spec.power; return s.spec.power >= n.needP && pk >= n.needPeak; });
-    var full = fit.filter(function (s) { return s.spec.cap * EFF >= n.needWh * EFF / RESERVE * 1.0 && s.spec.cap >= n.needWh; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || a.spec.power - b.spec.power || a.rank - b.rank; });
+    var full = fit.filter(function (s) { return s.spec.cap * EFF >= n.needWh * EFF / RESERVE * 1.0 && s.spec.cap >= n.needWh; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || a.spec.power - b.spec.power || (a.rank||99) - (b.rank||99); });
     var h = "<h2>Наші станції для клієнта</h2>", pick = [];
     if (!fit.length) h += '<div class="note warn">Жодна станція з топу не потягне це одночасно. Порадь вмикати потужні прилади по черзі або дивись потужніші моделі на сайті.</div>';
     else if (!full.length) {
       pick = fit.sort(function (a, b) { return b.spec.cap - a.spec.cap; }).slice(0, 3);
       h += '<div class="note warn">Потужності вистачає, але на ' + calc.hours + " год ємності жодної моделі з топу не досить. Пропонуй найбільшу + додаткову батарею або сонячну панель, чи скороти години роботи приладів.</div>" + skuRows(c, pick, n);
     } else {
-      var tight = full[0], spare = full.filter(function (s) { return s.spec.cap >= tight.spec.cap * 1.3; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || a.rank - b.rank; })[0];
+      var tight = full[0], spare = full.filter(function (s) { return s.spec.cap >= tight.spec.cap * 1.3; }).sort(function (a, b) { return a.spec.cap - b.spec.cap || (a.rank||99) - (b.rank||99); })[0];
       pick = [tight].concat(spare ? [spare] : []);
       h += '<p class="sub">Час роботи рахується при наборі клієнта.</p>' + skuRows(c, [tight], n, "Впритул") + (spare ? skuRows(c, [spare], n, "З запасом") : "");
-      var others = full.filter(function (s) { return pick.indexOf(s) < 0; }).sort(function (a, b) { return a.rank - b.rank; }).slice(0, 5);
+      var others = full.filter(function (s) { return pick.indexOf(s) < 0; }).sort(function (a, b) { return (a.rank||99) - (b.rank||99); }).slice(0, 5);
       if (others.length) h += "<h3>Також підходять</h3>" + skuRows(c, others, n);
     }
     if (pick.length) {

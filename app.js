@@ -37,19 +37,30 @@
     $app.innerHTML =
       '<div class="top"><div class="wrap">' +
       (back ? '<button class="back" aria-label="Назад" onclick="history.length>1?history.back():location.hash=\'#/\'">‹</button>' : "") +
-      '<a class="logo" href="#/"><span class="j">JUST</span><span class="b">BUY</span><small>Академія</small></a>' +
+      '<a class="logo" href="#/">' + window.JB_LOGO + '<small>Академія</small></a>' +
       '<span class="sp"></span>' +
       (user ? '<button class="who" onclick="location.hash=\'#/me\'">👤 ' + esc(user.name) + "</button>" : "") +
-      '</div></div><div class="wrap">' + body + '<div class="foot">Академія JustBuy · навчання для магазину і кол-центру</div></div>';
+      '</div></div><div class="wrap">' + body + '<div class="foot">Академія JustBuy · навчання для магазину і кол-центру</div></div>' + bnav();
+    document.body.classList.add("has-bnav");
     window.scrollTo(0, 0);
+  }
+
+  function bnav() {
+    var h = location.hash || "#/";
+    var on = function (t) { return t ? " on" : ""; };
+    var isSearch = h.indexOf("#/search") === 0, isMe = h.indexOf("#/me") === 0, isHome = !isSearch && !isMe;
+    return '<nav class="bnav"><a class="' + on(isHome) + '" href="#/"><span class="i">🏠</span>Головна</a>' +
+      '<a class="' + on(isSearch) + '" href="#/search/"><span class="i">🔍</span>Пошук</a>' +
+      '<a class="' + on(isMe) + '" href="#/me"><span class="i">👤</span>Мій прогрес</a></nav>';
   }
 
   /* ---------- login ---------- */
   function viewLogin() {
     var demo = !CFG.API_URL;
+    document.body.classList.remove("has-bnav");
     $app.innerHTML =
       '<div class="login"><div class="box">' +
-      '<div class="logo"><span class="j">JUST</span><span class="b">BUY</span></div>' +
+      '<div class="logo">' + window.JB_LOGO + '</div>' +
       "<p>Академія продажу</p>" +
       '<input id="ln" placeholder="Прізвище та ім\'я" autocomplete="name">' +
       (demo ? "" : '<input id="lp" placeholder="PIN-код" inputmode="numeric" type="password">') +
@@ -331,6 +342,7 @@
   function norm(s) { return s.toLowerCase().replace(/[ʼ'’`]/g, "'"); }
   function viewSearch(q) {
     var words = norm(q).split(/\s+/).filter(Boolean);
+    if (!words.length) { shell("Пошук", false, '<div class="search"><input id="sq" placeholder="Що шукаємо? «котел», «гарантія», «DELTA 3»" autocomplete="off"></div><div class="empty">Введи слово і натисни Enter</div>'); var e0 = document.getElementById("sq"); e0.focus(); e0.onkeydown = function (e) { if (e.key === "Enter" && e0.value.trim()) go("#/search/" + encodeURIComponent(e0.value.trim())); }; return; }
     var hits = searchIndex().map(function (x) {
       var t = norm(x.text), score = 0;
       words.forEach(function (w) { var stem = w.length > 5 ? w.slice(0, w.length - 2) : w; if (t.indexOf(stem) >= 0) score++; });
@@ -368,7 +380,7 @@
   function route() {
     if (!user) return viewLogin();
     var p = (location.hash || "#/").slice(2).split("/");
-    if (p[0] === "search") return viewSearch(decodeURIComponent(p.slice(1).join("/")));
+    if (p[0] === "search") return viewSearch(decodeURIComponent(p.slice(1).join("/")).trim());
     if (p[0] === "me") return viewMe();
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c) return viewHome();

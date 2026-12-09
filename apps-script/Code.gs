@@ -3,10 +3,14 @@
  * Встановлення: Google Таблиця → Розширення → Apps Script → вставити цей код →
  * Розгорнути → Нове розгортання → Тип «Веб-застосунок» → Виконувати як: Я, Доступ: Усі → Розгорнути.
  * Отриману адресу (закінчується на /exec) вставити в config.js → API_URL.
+ *
+ * Аркуш «Співробітники»: ID | Ім'я | Прізвище | PIN | Посада | Активний
+ * ID заповнюється сам при першому вході. Результати прив'язані до ID, тому ім'я можна міняти без втрати історії.
  */
 
 var SHEET_STAFF = 'Співробітники';
 var SHEET_RESULTS = 'Результати';
+var PASS = 80;
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -15,6 +19,7 @@ function doGet(e) {
     if (p.action === 'login') out = login_(p);
     else if (p.action === 'result') out = saveResult_(p);
     else if (p.action === 'progress') out = progress_(p);
+    else if (p.action === 'rename') out = rename_(p);
     else out = { ok: true, service: 'JB Academy' };
   } catch (err) {
     out = { ok: false, error: String(err) };
@@ -22,76 +27,93 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function setup() {
-  var ss = SpreadsheetApp.getActive();
-  var st = ss.getSheetByName(SHEET_STAFF) || ss.insertSheet(SHEET_STAFF);
-  if (st.getLastRow() === 0) {
-    st.appendRow(['Прізвище та ім\'я', 'PIN', 'Посада', 'Активний']);
-    st.appendRow(['Тестовий Продавець', '1111', 'Продавець', 'так']);
-    st.getRange('A1:D1').setFontWeight('bold');
-    st.setFrozenRows(1);
-    st.getRange('B:B').setNumberFormat('@');
-  }
-  var rs = ss.getSheetByName(SHEET_RESULTS) || ss.insertSheet(SHEET_RESULTS);
-  if (rs.getLastRow() === 0) {
-    rs.appendRow(['Дата', 'Співробітник', 'Посада', 'Категорія', 'Тест', 'Правильно', 'З', '%', 'Зараховано', 'cat_id', 'test_id']);
-    rs.getRange('A1:K1').setFontWeight('bold');
-    rs.setFrozenRows(1);
-  }
-}
-
 function norm_(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[ʼ'’`]/g, "'"); }
+function staff_() { return SpreadsheetApp.getActive().getSheetByName(SHEET_STAFF); }
+function isActive_(v) { var a = norm_(v); return a !== 'ні' && a !== 'no'; }
+function toUser_(r, row) { return { row: row, id: String(r[0]), first: String(r[1]).trim(), last: String(r[2]).trim(), role: String(r[4]).trim() }; }
 
-function findUser_(name, pin) {
-  var sh = SpreadsheetApp.getActive().getSheetByName(SHEET_STAFF);
-  if (!sh) return null;
+/* Вхід по імені, прізвищу та PIN */
+function findByName_(first, last, pin) {
+  var sh = staff_(); if (!sh) return null;
   var rows = sh.getDataRange().getDisplayValues();
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
-    var active = norm_(r[3]);
-    if (norm_(r[0]) === norm_(name) && String(r[1]).trim() === String(pin).trim() && active !== 'ні' && active !== 'no') {
-      return { name: r[0], role: r[2] };
+    if (norm_(r[1]) === norm_(first) && norm_(r[2]) === norm_(last) && String(r[3]).trim() === String(pin).trim() && isActive_(r[5])) {
+      return ensureId_(sh, toUser_(r, i + 1));
     }
   }
   return null;
 }
 
+/* Перевірка для наступних запитів: ID + PIN */
+function findById_(id, pin) {
+  var sh = staff_(); if (!sh || !id) return null;
+  var rows = sh.getDataRange().getDisplayValues();
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (String(r[0]) === String(id) && String(r[3]).trim() === String(pin).trim() && isActive_(r[5])) return toUser_(r, i + 1);
+  }
+  return null;
+}
+
+function ensureId_(sh, u) {
+  if (u.id) return u;
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var ids = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues().map(function (x) { return Number(x[0]) || 0; });
+    u.id = String(Math.max.apply(null, ids.concat([0])) + 1);
+    sh.getRange(u.row, 1).setValue(u.id);
+  } finally { lock.releaseLock(); }
+  return u;
+}
+
+function pub_(u) { return { id: u.id, first: u.first, last: u.last, role: u.role }; }
+
 function login_(p) {
-  var u = findUser_(p.name, p.pin);
-  if (!u) return { ok: false, auth: false, error: "Невірне ім'я або PIN. Звернись до керівника." };
-  return { ok: true, name: u.name, role: u.role, results: best_(u.name) };
+  var u = findByName_(p.first, p.last, p.pin);
+  if (!u) return { ok: false, auth: false, error: "Невірне ім'я, прізвище або PIN. Звернись до керівника." };
+  return { ok: true, user: pub_(u), results: best_(u.id) };
+}
+
+function rename_(p) {
+  var u = findById_(p.id, p.pin);
+  if (!u) return { ok: false, auth: false, error: 'Немає доступу' };
+  var first = String(p.first || '').trim(), last = String(p.last || '').trim();
+  if (!first || !last) return { ok: false, error: "Ім'я і прізвище не можуть бути порожніми" };
+  staff_().getRange(u.row, 2, 1, 2).setValues([[first, last]]);
+  u.first = first; u.last = last;
+  return { ok: true, user: pub_(u) };
 }
 
 function saveResult_(p) {
-  var u = findUser_(p.name, p.pin);
+  var u = findById_(p.id, p.pin);
   if (!u) return { ok: false, auth: false, error: 'Немає доступу' };
-  var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     var pct = Number(p.pct) || 0;
     SpreadsheetApp.getActive().getSheetByName(SHEET_RESULTS).appendRow([
-      new Date(), u.name, u.role, String(p.catTitle || p.cat).slice(0, 80), String(p.testTitle || p.test).slice(0, 120),
-      Number(p.score) || 0, Number(p.max) || 0, pct, pct >= 80 ? 'так' : 'ні', String(p.cat).slice(0, 40), String(p.test).slice(0, 60)
+      new Date(), u.id, u.first + ' ' + u.last, u.role, String(p.catTitle || p.cat).slice(0, 80), String(p.testTitle || p.test).slice(0, 120),
+      Number(p.score) || 0, Number(p.max) || 0, pct, pct >= PASS ? 'так' : 'ні', String(p.cat).slice(0, 40), String(p.test).slice(0, 60)
     ]);
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
 
 function progress_(p) {
-  var u = findUser_(p.name, p.pin);
+  var u = findById_(p.id, p.pin);
   if (!u) return { ok: false, auth: false };
-  return { ok: true, results: best_(u.name) };
+  return { ok: true, user: pub_(u), results: best_(u.id) };
 }
 
-function best_(name) {
+function best_(id) {
   var sh = SpreadsheetApp.getActive().getSheetByName(SHEET_RESULTS);
   if (!sh || sh.getLastRow() < 2) return [];
-  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues();
   var best = {};
   rows.forEach(function (r) {
-    if (norm_(r[1]) !== norm_(name)) return;
-    var k = r[9] + '/' + r[10];
-    if (!best[k] || r[7] > best[k].pct) best[k] = { cat: r[9], test: r[10], pct: Number(r[7]) };
+    if (String(r[1]) !== String(id)) return;
+    var k = r[10] + '/' + r[11];
+    if (!best[k] || Number(r[8]) > best[k].pct) best[k] = { cat: r[10], test: r[11], pct: Number(r[8]) };
   });
   return Object.keys(best).map(function (k) { return best[k]; });
 }

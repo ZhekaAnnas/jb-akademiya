@@ -17,6 +17,8 @@
   function go(h) { location.hash = h; }
 
   var user = load(LS_USER, null);
+  if (user && !user.first) user = null; // старий формат входу
+  function fullName(u) { return (u.first + " " + u.last).trim(); }
   var results = load(LS_RES, {});
 
   function api(params) {
@@ -39,7 +41,7 @@
       (back ? '<button class="back" aria-label="Назад" onclick="history.length>1?history.back():location.hash=\'#/\'">‹</button>' : "") +
       '<a class="logo" href="#/">' + window.JB_LOGO + '<small>Академія</small></a>' +
       '<span class="sp"></span>' +
-      (user ? '<button class="who" onclick="location.hash=\'#/me\'">👤 ' + esc(user.name) + "</button>" : "") +
+      (user ? '<button class="who" onclick="location.hash=\'#/me\'">👤 ' + esc(user.first) + "</button>" : "") +
       '</div></div><div class="wrap">' + body + '<div class="foot">Академія JustBuy · навчання для магазину і кол-центру</div></div>' + bnav();
     document.body.classList.add("has-bnav");
     window.scrollTo(0, 0);
@@ -62,7 +64,8 @@
       '<div class="login"><div class="box">' +
       '<div class="logo">' + window.JB_LOGO + '</div>' +
       "<p>Академія продажу</p>" +
-      '<input id="ln" placeholder="Прізвище та ім\'я" autocomplete="name">' +
+      '<input id="lf" placeholder="Ім\'я" autocomplete="given-name">' +
+      '<input id="ll" placeholder="Прізвище" autocomplete="family-name">' +
       (demo ? "" : '<input id="lp" placeholder="PIN-код" inputmode="numeric" type="password">') +
       '<div class="err" id="le"></div>' +
       '<button class="btn block" id="lb">Увійти</button>' +
@@ -70,16 +73,18 @@
       "</div></div>";
     var lb = document.getElementById("lb");
     function submit() {
-      var name = document.getElementById("ln").value.trim();
+      var first = document.getElementById("lf").value.trim();
+      var last = document.getElementById("ll").value.trim();
       var pinEl = document.getElementById("lp");
       var pin = pinEl ? pinEl.value.trim() : "";
       var le = document.getElementById("le");
-      if (!name) { le.textContent = "Введи ім'я"; return; }
+      if (!first || !last) { le.textContent = "Введи ім'я і прізвище"; return; }
       if (!demo && !pin) { le.textContent = "Введи PIN"; return; }
       lb.disabled = true; lb.textContent = "Перевіряю…";
-      api({ action: "login", name: name, pin: pin }).then(function (r) {
-        if (!r.ok) { le.textContent = r.error || "Невірне ім'я або PIN"; lb.disabled = false; lb.textContent = "Увійти"; return; }
-        user = { name: r.name || name, pin: pin, role: r.role || "" };
+      api({ action: "login", first: first, last: last, pin: pin }).then(function (r) {
+        if (!r.ok) { le.textContent = r.error || "Невірне ім'я, прізвище або PIN"; lb.disabled = false; lb.textContent = "Увійти"; return; }
+        var u = r.user || {};
+        user = { id: u.id || "local", first: u.first || first, last: u.last || last, pin: pin, role: u.role || "" };
         save(LS_USER, user);
         if (r.results) { mergeResults(r.results); }
         route();
@@ -96,7 +101,7 @@
   /* ---------- home ---------- */
   function viewHome() {
     var h = '<div class="search"><input id="sq" placeholder="Пошук: «котел», «чайник», «гарантія»…" autocomplete="off"></div>';
-    h += "<h1>Привіт, " + esc((user.name || "").split(" ").slice(-1)[0]) + "!</h1><p class=\"sub\">Обери категорію. Вчись, повертайся як до шпаргалки, проходь тести.</p>";
+    h += "<h1>Привіт, " + esc(user.first) + "!</h1><p class=\"sub\">Обери категорію. Вчись, повертайся як до шпаргалки, проходь тести.</p>";
     h += '<div class="grid">';
     CATS.forEach(function (c) {
       var p = catProgress(c);
@@ -195,7 +200,7 @@
       shell(title, true, h);
       document.getElementById("rt").onclick = function () { runQuiz(c, testId, title, questions); };
       if (CFG.API_URL) {
-        api({ action: "result", name: user.name, pin: user.pin, cat: c.id, catTitle: c.title, test: testId, testTitle: title, score: right, max: qs.length, pct: pct })
+        api({ action: "result", id: user.id, pin: user.pin, cat: c.id, catTitle: c.title, test: testId, testTitle: title, score: right, max: qs.length, pct: pct })
           .then(function (r) { document.getElementById("sv").textContent = r.ok ? "Результат збережено ✓" : "Не вдалось зберегти: " + (r.error || ""); })
           .catch(function () { document.getElementById("sv").textContent = "Немає зв'язку, результат збережено лише на пристрої"; });
       }
@@ -362,7 +367,10 @@
 
   /* ---------- me ---------- */
   function viewMe() {
-    var h = "<h1>👤 " + esc(user.name) + "</h1>" + (user.role ? '<p class="sub">' + esc(user.role) + "</p>" : "");
+    var h = "<h1>👤 " + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub">' + esc(user.role) + "</p>" : "");
+    h += '<div class="card"><b>Моє ім\'я в Академії</b><p class="sub" style="margin:4px 0 8px">Якщо помилився або змінилось прізвище, виправ тут. Результати збережуться.</p>' +
+      '<div class="login" style="min-height:0;background:none;padding:0;display:block"><input id="pf" value="' + esc(user.first) + '" placeholder="Ім\'я"><input id="pl" value="' + esc(user.last) + '" placeholder="Прізвище"></div>' +
+      '<div class="err" id="pe"></div><button class="btn" id="ps">Зберегти</button></div>';
     CATS.forEach(function (c) {
       h += '<div class="card"><b>' + c.icon + " " + esc(c.title) + " · " + catProgress(c) + "%</b>";
       c.lessons.concat([{ id: "exam", title: "Іспит" }]).forEach(function (l) {
@@ -373,6 +381,15 @@
     });
     h += '<div class="btns"><button class="btn ghost" id="lo">Вийти</button></div>';
     shell("Профіль", true, h);
+    document.getElementById("ps").onclick = function () {
+      var f = document.getElementById("pf").value.trim(), l = document.getElementById("pl").value.trim(), pe = document.getElementById("pe");
+      if (!f || !l) { pe.textContent = "Ім'я і прізвище не можуть бути порожніми"; return; }
+      var b = this; b.disabled = true; b.textContent = "Зберігаю…";
+      api({ action: "rename", id: user.id, pin: user.pin, first: f, last: l }).then(function (r) {
+        if (!r.ok) { pe.textContent = r.error || "Не вдалось зберегти"; b.disabled = false; b.textContent = "Зберегти"; return; }
+        user.first = f; user.last = l; save(LS_USER, user); toast("Збережено"); viewMe();
+      }).catch(function () { pe.textContent = "Немає зв'язку"; b.disabled = false; b.textContent = "Зберегти"; });
+    };
     document.getElementById("lo").onclick = function () { localStorage.removeItem(LS_USER); localStorage.removeItem(LS_RES); user = null; results = {}; go("#/"); route(); };
   }
 
@@ -400,5 +417,5 @@
   }
   window.addEventListener("hashchange", route);
   route();
-  if (user && CFG.API_URL) api({ action: "progress", name: user.name, pin: user.pin }).then(function (r) { if (r.ok && r.results) { mergeResults(r.results); } else if (r.ok === false && r.auth === false) { localStorage.removeItem(LS_USER); user = null; route(); } }).catch(function () {});
+  if (user && CFG.API_URL) api({ action: "progress", id: user.id, pin: user.pin }).then(function (r) { if (r.ok && r.user) { user.first = r.user.first; user.last = r.user.last; user.role = r.user.role; save(LS_USER, user); } if (r.ok && r.results) { mergeResults(r.results); } else if (r.ok === false && r.auth === false) { localStorage.removeItem(LS_USER); user = null; route(); } }).catch(function () {});
 })();

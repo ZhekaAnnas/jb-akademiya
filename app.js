@@ -2,6 +2,17 @@
   "use strict";
   var CFG = window.JB_CONFIG || {};
   var CATS = JB.categories;
+  CATS.forEach(function (c) {
+    c.lessons.forEach(function (l) {
+      var v = (JB.VIS || {})[l.id]; if (!v) return;
+      var out = [];
+      for (var i = 0; i <= l.blocks.length; i++) {
+        v.forEach(function (x) { if (x[0] === i || (i === l.blocks.length && x[0] > i)) out.push(x[1]); });
+        if (i < l.blocks.length) out.push(l.blocks[i]);
+      }
+      l.blocks = out;
+    });
+  });
   var $app = document.getElementById("app");
   var LS_USER = "jb_user", LS_RES = "jb_results";
 
@@ -168,7 +179,7 @@
     shell(c.title, true, h);
   }
 
-  function renderBlocks(blocks) {
+  function renderBlocks(blocks, c) {
     return blocks.map(function (b) {
       switch (b.t) {
         case "p": return "<p>" + b.v + "</p>";
@@ -181,6 +192,11 @@
         case "case": return '<div class="case"><b>' + b.title + "</b>" + b.v + "</div>";
         case "template": return '<div class="tpl"><button class="copy" data-copy="' + esc(b.v) + '">Копіювати</button>' + esc(b.v) + "</div>";
         case "table": return '<div class="tbl"><table><thead><tr>' + b.head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr></thead><tbody>" + b.rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td>" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+        case "fig": var f = (window.JB_FIGS || {})[b.fig]; return f ? '<figure class="fig">' + f.svg + "<figcaption>" + esc(b.cap || f.cap) + "</figcaption></figure>" : "";
+        case "skus": return '<div class="pics-wrap"><div class="pics">' + b.ids.map(function (x) {
+            var s = c && c.sku.filter(function (k) { return k.id === x[0]; })[0]; if (!s) return "";
+            return '<a class="pic" href="#/c/' + c.id + "/s/" + s.id + '"><span class="ph"><img loading="lazy" src="' + esc(s.img) + '" alt=""></span><b>' + esc(x[1]) + "</b><span>" + esc(s.name) + "</span></a>";
+          }).join("") + '</div><div class="pics-cap">📷 ' + esc(b.cap || "Приклади з асортименту") + " · натисни, щоб відкрити картку</div></div>";
         default: return "";
       }
     }).join("");
@@ -195,7 +211,7 @@
     var idx = -1; c.lessons.forEach(function (l, i) { if (l.id === lid) idx = i; });
     var l = c.lessons[idx]; if (!l) return go("#/c/" + c.id);
     var next = c.lessons[idx + 1];
-    var h = tabs(c, "learn") + '<div class="lesson"><h1>' + esc(l.title) + '</h1><p class="sub">≈ ' + l.minutes + " хв читання</p>" + renderBlocks(l.blocks) + "</div>";
+    var h = tabs(c, "learn") + '<div class="lesson"><h1>' + esc(l.title) + '</h1><p class="sub">≈ ' + l.minutes + " хв читання</p>" + renderBlocks(l.blocks, c) + "</div>";
     h += '<div class="btns"><a class="btn" href="#/c/' + c.id + "/q/" + l.id + '">🎯 Пройти тест (' + l.quiz.length + ")</a>" + (next ? '<a class="btn ghost" href="#/c/' + c.id + "/l/" + next.id + '">Далі: ' + esc(next.title) + "</a>" : "") + "</div>";
     shell(l.title, true, h);
     bindCopy();
@@ -482,6 +498,7 @@
     CATS.forEach(function (c) {
       c.lessons.forEach(function (l) {
         l.blocks.forEach(function (b) {
+          if (b.t === "fig" || b.t === "skus") return;
           var txt = b.t === "list" ? b.v.join(" · ") : b.t === "table" ? b.rows.map(function (r) { return r.join(" — "); }).join(" · ") : b.t === "case" ? b.title + ": " + b.v : b.v;
           idx.push({ where: c.title + " · " + l.title, text: strip(txt), href: "#/c/" + c.id + "/l/" + l.id });
         });

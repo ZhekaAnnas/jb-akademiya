@@ -23,6 +23,15 @@ JB.VIS = {
   "gn-basics": [[1, { t: "fig", fig: "gn_sine" }], [1, { t: "skus", cap: "Приклад кожного типу", ids: [["mxr3500", "Інверторний"], ["covax-eph12500e2", "Класичний"], ["kama-kdk7500sc3", "Дизельний"], ["mxr4000gt", "Газ-бензин"]] }]],
   "gn-calc": [[3, { t: "fig", fig: "gn_hybrid" }]],
   "gn-safety": [[0, { t: "fig", fig: "gn_safety" }]],
+  "ap-eco": [[0, { t: "fig", fig: "ap_eco" }]],
+  "ap-mac": [[1, { t: "skus", cap: "Три лінійки Mac", ids: [["macbook-neo", "Neo"], ["macbook-air-13-m5", "Air"], ["macbook-pro-14-m5pro", "Pro"]] }]],
+  "ap-ipad": [[1, { t: "skus", cap: "Лінійка iPad", ids: [["ipad-2025", "iPad"], ["ipad-mini-7", "mini"], ["ipad-air-11-m4", "Air"], ["ipad-pro-11-m5", "Pro"]] }]],
+  "lp-basics": [[0, { t: "fig", fig: "lp_inside" }], [1, { t: "fig", fig: "lp_gpu" }]],
+  "lp-select": [[1, { t: "skus", cap: "По одному під кожну задачу", ids: [["asus-zenbook-14", "Навчання"], ["lenovo-loq-15", "Ігри: старт"], ["asus-tuf-a16-5060", "Середина"], ["acer-helios-neo-16s", "Топ"]] }]],
+  "et-basics": [[0, { t: "fig", fig: "et_inside" }], [1, { t: "fig", fig: "et_range" }]],
+  "et-select": [[1, { t: "skus", cap: "Міські й потужні", ids: [["segway-f2-ii", "Легкий"], ["segway-max-g3", "Комфорт"], ["kugoo-g4", "Потужний"]] }]],
+  "sh-robot": [[0, { t: "fig", fig: "sh_robot" }], [1, { t: "skus", cap: "Популярні роботи", ids: [["dreame-d20-ultra", "Dreame"], ["roborock-saros-10r", "Найнижчий"], ["roborock-qrevo-5ae", "Велика площа"]] }]],
+  "sh-hair": [[1, { t: "skus", cap: "Приклади", ids: [["dyson-supersonic-r", "Фен преміум"], ["shark-flexstyle", "Мультистайлер"], ["philips-bhd720", "Фен"]] }]],
   "bs-steps": [[0, { t: "fig", fig: "bs_steps" }]],
   "bs-services": [[1, { t: "fig", fig: "bs_services" }]]
 };

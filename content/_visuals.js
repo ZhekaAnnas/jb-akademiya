@@ -19,6 +19,10 @@ JB.VIS = {
   "sl-needs": [[2, { t: "fig", fig: "sl_funnel" }]],
   "sl-offer": [[1, { t: "fig", fig: "sl_fab" }]],
   "sl-objections": [[2, { t: "fig", fig: "sl_obj" }]],
+  "iv-basics": [[0, { t: "fig", fig: "iv_system" }], [2, { t: "skus", cap: "Інвертор і батарея", ids: [["deye-sun-6k-lp1", "Інвертор 1Ф"], ["deye-sun-12k-lp3", "Інвертор 3Ф"], ["deye-se-g51-pro-b", "АКБ 5,12 кВт·год"]] }], [4, { t: "fig", fig: "iv_phase" }]],
+  "gn-basics": [[1, { t: "fig", fig: "gn_sine" }], [1, { t: "skus", cap: "Приклад кожного типу", ids: [["mxr3500", "Інверторний"], ["covax-eph12500e2", "Класичний"], ["kama-kdk7500sc3", "Дизельний"], ["mxr4000gt", "Газ-бензин"]] }]],
+  "gn-calc": [[3, { t: "fig", fig: "gn_hybrid" }]],
+  "gn-safety": [[0, { t: "fig", fig: "gn_safety" }]],
   "bs-steps": [[0, { t: "fig", fig: "bs_steps" }]],
   "bs-services": [[1, { t: "fig", fig: "bs_services" }]]
 };

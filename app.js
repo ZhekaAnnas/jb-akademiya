@@ -138,7 +138,7 @@
       var p = catProgress(c);
       h += '<button class="tile" onclick="location.hash=\'#/c/' + c.id + '\'"><span class="ic">' + c.icon + "</span><b>" + esc(c.title) + '</b><span class="meta">' + c.lessons.length + " уроків · " + c.sku.length + " SKU</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta">Пройдено ' + p + "%</span></button>";
     });
-    (JB.SOON || []).forEach(function (s) { h += '<div class="tile soon"><span class="ic">' + s.icon + "</span><b>" + esc(s.title) + "</b></div>"; });
+    (JB.SOON || []).filter(function (s) { return !cat(s.id); }).forEach(function (s) { h += '<div class="tile soon"><span class="ic">' + s.icon + "</span><b>" + esc(s.title) + "</b></div>"; });
     h += "</div>";
     shell("", false, h);
     var sq = document.getElementById("sq");
@@ -243,13 +243,19 @@
   var skuFilter = "all";
   var SEG = [["all", "Усі"], ["s", "до 600 Вт·год"], ["m", "~1 кВт·год"], ["l", "1,4–1,6 кВт·год"], ["xl", "2+ кВт·год"]];
   function seg(s) { var c = s.spec.cap; return c < 700 ? "s" : c < 1200 ? "m" : c < 1900 ? "l" : "xl"; }
+  function segOf(c, s) { return c.segments ? s.seg : seg(s); }
+  function segLabel(c, s) { if (!c.segments) return ""; var x = c.segments.filter(function (g) { return g[0] === s.seg; })[0]; return x ? x[1] : ""; }
+  function skuLine(s) { return s.facts ? s.facts.slice(0, 3).map(function (f) { return f[1]; }).join(" · ") : fmt(s.spec.cap) + " Вт·год · " + fmt(s.spec.power) + " Вт · " + String(s.spec.kg).replace(".", ",") + " кг"; }
   function viewSku(c) {
-    var list = c.sku.filter(function (s) { return skuFilter === "all" || seg(s) === skuFilter; }).sort(function (a, b) { return a.rank - b.rank; });
+    var segs = c.segments ? [["all", "Усі"]].concat(c.segments) : SEG;
+    if (!segs.some(function (g) { return g[0] === skuFilter; })) skuFilter = "all";
+    var order = c.segments ? c.segments.map(function (g) { return g[0]; }) : [];
+    var list = c.sku.filter(function (s) { return skuFilter === "all" || segOf(c, s) === skuFilter; }).sort(function (a, b) { return (order.indexOf(a.seg) - order.indexOf(b.seg)) || a.rank - b.rank; });
     var h = tabs(c, "sku") + '<h1>Топ SKU</h1><p class="sub">Порядок за популярністю на Hotline. Усі моделі є на justbuy.com.ua. Ціну й наявність дивись на сайті.</p>';
-    h += '<div class="chips">' + SEG.map(function (s) { return '<button class="chip' + (skuFilter === s[0] ? " on" : "") + '" data-f="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>";
+    h += '<div class="chips">' + segs.map(function (s) { return '<button class="chip' + (skuFilter === s[0] ? " on" : "") + '" data-f="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>";
     h += '<div class="list">';
     list.forEach(function (s) {
-      h += '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><span class="rank">#' + s.rank + "</span><b>" + esc(s.name) + "</b><span>" + fmt(s.spec.cap) + " Вт·год · " + fmt(s.spec.power) + " Вт · " + String(s.spec.kg).replace(".", ",") + " кг</span></span></button>";
+      h += '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><span class="rank">#' + s.rank + (c.segments ? " " + esc(segLabel(c, s)) : "") + "</span><b>" + esc(s.name) + "</b><span>" + esc(skuLine(s)) + "</span></span></button>";
     });
     h += "</div>";
     shell("Топ SKU", true, h);
@@ -258,9 +264,10 @@
   function yn(v) { return v === true ? "є" : v === false ? "немає" : "уточнюй"; }
   function viewSkuOne(c, id) {
     var s = c.sku.filter(function (x) { return x.id === id; })[0]; if (!s) return go("#/c/" + c.id + "/sku");
-    var p = s.spec;
-    var h = tabs(c, "sku") + '<div class="card"><div class="hero"><img src="' + esc(s.img) + '" alt=""><div><span class="rank">#' + s.rank + " на Hotline</span><h1 style=\"margin:4px 0\">" + esc(s.name) + '</h1><span class="sub">Код ' + esc(s.code) + "</span></div></div>";
-    h += '<div class="specs">' +
+    var p = s.spec || {};
+    var h = tabs(c, "sku") + '<div class="card"><div class="hero"><img src="' + esc(s.img) + '" alt=""><div><span class="rank">#' + s.rank + " на Hotline" + (c.segments ? " · " + esc(segLabel(c, s)) : "") + "</span><h1 style=\"margin:4px 0\">" + esc(s.name) + '</h1><span class="sub">Код ' + esc(s.code) + "</span></div></div>";
+    if (s.facts) h += '<div class="specs">' + s.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>";
+    else h += '<div class="specs">' +
       "<div><span>Ємність</span><b>" + fmt(p.cap) + " Вт·год</b></div>" +
       "<div><span>Потужність</span><b>" + fmt(p.power) + " Вт</b></div>" +
       "<div><span>Пік</span><b>" + (p.peak ? fmt(p.peak) + " Вт" : "—") + "</b></div>" +

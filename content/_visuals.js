@@ -14,6 +14,11 @@ JB.VIS = {
   "wf-basics": [[0, { t: "fig", fig: "wf_path" }], [1, { t: "skus", cap: "Від простого до найновішого", ids: [["xiaomi-4c", "Wi-Fi 4"], ["archer-a64", "Wi-Fi 5"], ["archer-ax12", "Wi-Fi 6"], ["archer-be220", "Wi-Fi 7"]] }], [2, { t: "fig", fig: "wf_bands" }], [2, { t: "fig", fig: "wf_mesh" }]],
   "wf-blackout": [[0, { t: "fig", fig: "wf_blackout" }], [1, { t: "skus", cap: "Що продаємо під кожен сценарій", ids: [["armor-mini-ups", "Mini UPS"], ["starlink-mini", "Starlink"], ["zte-u10s-pro", "4G-роутер"]] }]],
   "gd-basics": [[1, { t: "fig", fig: "gd_compat" }], [1, { t: "skus", cap: "По одному з кожної групи", ids: [["aw-series-12", "iPhone"], ["galaxy-watch8-classic", "Android"], ["garmin-venu-4", "Спорт"], ["xiaomi-band-11-active", "Браслет"]] }], [3, { t: "fig", fig: "gd_inside" }]],
+  "p3-basics": [[0, { t: "fig", fig: "p3_inside" }], [3, { t: "fig", fig: "p3_open" }], [5, { t: "fig", fig: "p3_ams" }]],
+  "p3-select": [[1, { t: "skus", cap: "Приклади під кожен сценарій", ids: [["bambu-a1-mini", "Новачок"], ["bambu-p2s-combo", "Хобі всерйоз"], ["bambu-a2l-combo", "Великі моделі"], ["bambu-h2d-ams", "Бізнес"]] }]],
+  "sl-needs": [[2, { t: "fig", fig: "sl_funnel" }]],
+  "sl-offer": [[1, { t: "fig", fig: "sl_fab" }]],
+  "sl-objections": [[2, { t: "fig", fig: "sl_obj" }]],
   "bs-steps": [[0, { t: "fig", fig: "bs_steps" }]],
   "bs-services": [[1, { t: "fig", fig: "bs_services" }]]
 };

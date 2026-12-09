@@ -5,6 +5,7 @@
  * Отриману адресу (закінчується на /exec) вставити в config.js → API_URL.
  *
  * Аркуш «Співробітники»: ID | Ім'я | Прізвище | PIN | Посада | Активний
+ * Активний: «так» = може входити, «очікує» = нова заявка з реєстрації, «ні» = доступ закрито.
  * ID заповнюється сам при першому вході. Результати прив'язані до ID, тому ім'я можна міняти без втрати історії.
  */
 
@@ -20,6 +21,7 @@ function doGet(e) {
     else if (p.action === 'result') out = saveResult_(p);
     else if (p.action === 'progress') out = progress_(p);
     else if (p.action === 'rename') out = rename_(p);
+    else if (p.action === 'register') out = register_(p);
     else out = { ok: true, service: 'JB Academy' };
   } catch (err) {
     out = { ok: false, error: String(err) };
@@ -29,7 +31,7 @@ function doGet(e) {
 
 function norm_(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[ʼ'’`]/g, "'"); }
 function staff_() { return SpreadsheetApp.getActive().getSheetByName(SHEET_STAFF); }
-function isActive_(v) { var a = norm_(v); return a !== 'ні' && a !== 'no'; }
+function isActive_(v) { var a = norm_(v); return a === 'так' || a === 'yes'; }
 function toUser_(r, row) { return { row: row, id: String(r[0]), first: String(r[1]).trim(), last: String(r[2]).trim(), role: String(r[4]).trim() }; }
 
 /* Вхід по імені, прізвищу та PIN */
@@ -67,10 +69,41 @@ function ensureId_(sh, u) {
   return u;
 }
 
+function status_(first, last, pin) {
+  var sh = staff_(); if (!sh) return '';
+  var rows = sh.getDataRange().getDisplayValues();
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (norm_(r[1]) === norm_(first) && norm_(r[2]) === norm_(last) && String(r[3]).trim() === String(pin).trim()) return norm_(r[5]);
+  }
+  return '';
+}
+
+function register_(p) {
+  var first = String(p.first || '').trim(), last = String(p.last || '').trim(), pin = String(p.pin || '').trim(), role = String(p.role || '').trim();
+  if (!first || !last) return { ok: false, error: "Введи ім'я і прізвище" };
+  if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'PIN має бути з 4 цифр' };
+  var sh = staff_();
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var rows = sh.getDataRange().getDisplayValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (norm_(rows[i][1]) === norm_(first) && norm_(rows[i][2]) === norm_(last)) {
+        return { ok: false, error: 'Такий співробітник уже є. Якщо забув PIN, звернись до керівника.' };
+      }
+    }
+    var ids = rows.slice(1).map(function (r) { return Number(r[0]) || 0; });
+    var id = String(Math.max.apply(null, ids.concat([0])) + 1);
+    sh.appendRow([id, first, last, "'" + pin, role.slice(0, 40), 'очікує']);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
 function pub_(u) { return { id: u.id, first: u.first, last: u.last, role: u.role }; }
 
 function login_(p) {
   var u = findByName_(p.first, p.last, p.pin);
+  if (!u && status_(p.first, p.last, p.pin) === 'очікує') return { ok: false, auth: false, error: 'Заявку отримано. Чекай, поки керівник підтвердить доступ.' };
   if (!u) return { ok: false, auth: false, error: "Невірне ім'я, прізвище або PIN. Звернись до керівника." };
   return { ok: true, user: pub_(u), results: best_(u.id) };
 }

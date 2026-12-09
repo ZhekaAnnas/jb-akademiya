@@ -69,7 +69,7 @@
       (demo ? "" : '<input id="lp" placeholder="PIN-код" inputmode="numeric" type="password">') +
       '<div class="err" id="le"></div>' +
       '<button class="btn block" id="lb">Увійти</button>' +
-      (demo ? '<p style="margin-top:14px;font-size:13px">Демо-режим: результати зберігаються тільки на цьому пристрої.</p>' : "") +
+      (demo ? '<p style="margin-top:14px;font-size:13px">Демо-режим: результати зберігаються тільки на цьому пристрої.</p>' : '<p style="margin:16px 0 0">Вперше тут? <a href="#" id="toreg">Зареєструватись</a></p>') +
       "</div></div>";
     var lb = document.getElementById("lb");
     function submit() {
@@ -92,6 +92,37 @@
     }
     lb.onclick = submit;
     $app.querySelectorAll("input").forEach(function (i) { i.onkeydown = function (e) { if (e.key === "Enter") submit(); }; });
+    var tr = document.getElementById("toreg"); if (tr) tr.onclick = function (e) { e.preventDefault(); viewRegister(); };
+  }
+
+  function viewRegister() {
+    document.body.classList.remove("has-bnav");
+    $app.innerHTML =
+      '<div class="login"><div class="box">' +
+      '<div class="logo">' + window.JB_LOGO + '</div><p>Реєстрація в Академії</p>' +
+      '<input id="rf" placeholder="Ім\'я" autocomplete="given-name">' +
+      '<input id="rl" placeholder="Прізвище" autocomplete="family-name">' +
+      '<select id="rr"><option value="">Посада</option><option>Продавець</option><option>Оператор кол-центру</option><option>Інше</option></select>' +
+      '<input id="rp" placeholder="Придумай PIN (4 цифри)" inputmode="numeric" maxlength="4" type="password">' +
+      '<input id="rp2" placeholder="Повтори PIN" inputmode="numeric" maxlength="4" type="password">' +
+      '<div class="err" id="re"></div><button class="btn block" id="rb">Надіслати заявку</button>' +
+      '<p style="margin:16px 0 0"><a href="#" id="tolog">Вже є доступ? Увійти</a></p></div></div>';
+    document.getElementById("tolog").onclick = function (e) { e.preventDefault(); viewLogin(); };
+    var rb = document.getElementById("rb");
+    rb.onclick = function () {
+      var f = document.getElementById("rf").value.trim(), l = document.getElementById("rl").value.trim(), r = document.getElementById("rr").value,
+        p1 = document.getElementById("rp").value.trim(), p2 = document.getElementById("rp2").value.trim(), re = document.getElementById("re");
+      if (!f || !l) { re.textContent = "Введи ім'я і прізвище"; return; }
+      if (!r) { re.textContent = "Обери посаду"; return; }
+      if (!/^\d{4}$/.test(p1)) { re.textContent = "PIN має бути з 4 цифр"; return; }
+      if (p1 !== p2) { re.textContent = "PIN-коди не збігаються"; return; }
+      rb.disabled = true; rb.textContent = "Надсилаю…";
+      api({ action: "register", first: f, last: l, role: r, pin: p1 }).then(function (res) {
+        if (!res.ok) { re.textContent = res.error || "Не вдалось"; rb.disabled = false; rb.textContent = "Надіслати заявку"; return; }
+        $app.querySelector(".box").innerHTML = '<div class="logo">' + window.JB_LOGO + '</div><h2 style="text-align:center">Заявку надіслано ✓</h2><p>Керівник підтвердить доступ, і ти зможеш увійти зі своїм ім\'ям, прізвищем і PIN.</p><button class="btn block" id="bk">До входу</button>';
+        document.getElementById("bk").onclick = viewLogin;
+      }).catch(function () { re.textContent = "Немає зв'язку. Спробуй ще раз."; rb.disabled = false; rb.textContent = "Надіслати заявку"; });
+    };
   }
   function mergeResults(list) {
     list.forEach(function (x) { var k = bestKey(x.cat, x.test); if (!results[k] || x.pct > results[k]) results[k] = x.pct; });

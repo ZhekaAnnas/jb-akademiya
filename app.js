@@ -172,7 +172,7 @@
   function uroky(n) { var m10 = n % 10, m100 = n % 100; return n + (m10 === 1 && m100 !== 11 ? " урок" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? " уроки" : " уроків"); }
 
   /* ---------- category ---------- */
-  var TABS = [["learn", "📚 Навчання"], ["sku", "🏆 Топ SKU"], ["calc", "🧮 Калькулятор"], ["cheat", "⚡ Шпаргалка"], ["obj", "💬 Заперечення"], ["exam", "🎯 Іспит"]];
+  var TABS = [["learn", "📚 Навчання"], ["sku", "🏆 Топ SKU"], ["calc", "🧮 Калькулятор"], ["dict", "📖 Словник"], ["cheat", "⚡ Шпаргалка"], ["obj", "💬 Заперечення"], ["exam", "🎯 Іспит"]];
   function tabs(c, on) {
     return '<div class="tabs">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators") && (t[0] !== "sku" || (c.sku && c.sku.length)); }).map(function (t) {
       return '<button class="tab' + (t[0] === on ? " on" : "") + '" onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
@@ -224,10 +224,72 @@
     var idx = -1; c.lessons.forEach(function (l, i) { if (l.id === lid) idx = i; });
     var l = c.lessons[idx]; if (!l) return go("#/c/" + c.id);
     var next = c.lessons[idx + 1];
-    var h = tabs(c, "learn") + '<div class="lesson"><h1>' + esc(l.title) + '</h1><p class="sub">≈ ' + l.minutes + " хв читання</p>" + renderBlocks(l.blocks, c) + "</div>";
+    var h = tabs(c, "learn") + '<div class="lesson"><h1>' + esc(l.title) + '</h1><p class="sub">≈ ' + l.minutes + ' хв читання · <span class="gl-hint">підкреслені слова натискай: там пояснення</span></p>' + renderBlocks(l.blocks, c) + "</div>";
     h += '<div class="btns"><a class="btn" href="#/c/' + c.id + "/q/" + l.id + '">🎯 Пройти тест (' + l.quiz.length + ")</a>" + (next ? '<a class="btn ghost" href="#/c/' + c.id + "/l/" + next.id + '">Далі: ' + esc(next.title) + "</a>" : "") + "</div>";
     shell(l.title, true, h);
+    annotate($app.querySelector(".lesson"), c);
     bindCopy();
+  }
+
+  /* ---------- glossary ---------- */
+  var GLC = {};
+  function glossFor(c) {
+    if (GLC[c.id]) return GLC[c.id];
+    var G = JB.GLOSS || {}, own = G[c.id] || [], seen = {}, list = [];
+    own.concat(G._common || []).forEach(function (e) { var k = e[0].toLowerCase(); if (seen[k]) return; seen[k] = 1; list.push({ t: e[0], d: e[1], al: e[2] || [], own: own.indexOf(e) >= 0 }); });
+    var forms = [], map = {};
+    list.forEach(function (e, i) { [e.t].concat(e.al).forEach(function (f) { if (map[f.toLowerCase()] == null) { map[f.toLowerCase()] = i; forms.push(f); } }); });
+    forms.sort(function (a, b) { return b.length - a.length; });
+    var re = forms.length ? new RegExp("(?<![\\p{L}\\p{N}])(" + forms.map(function (f) { return f.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }).join("|") + ")(?![\\p{L}\\p{N}])", "giu") : null;
+    return (GLC[c.id] = { list: list, map: map, re: re });
+  }
+  function glMatch(g, m) {
+    var i = g.map[m.toLowerCase()]; if (i == null) return -1;
+    var e = g.list[i], forms = [e.t].concat(e.al);
+    var exact = forms.some(function (f) { return f === m; });
+    var caps = forms.some(function (f) { return f.toLowerCase() === m.toLowerCase() && !/[a-zа-яіїєґ]{2}/.test(f); });
+    return exact || !caps ? i : -1;
+  }
+  function annotate(root, c) {
+    var g = glossFor(c); if (!g.re || !root) return;
+    var done = {}, nodes = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      for (var p = n.parentNode; p && p !== root; p = p.parentNode) { if (/^(FIGURE|BUTTON|A|H1|svg|text|tspan|SCRIPT|INPUT|TEXTAREA)$/i.test(p.nodeName) || (p.classList && (p.classList.contains("tpl") || p.classList.contains("gl")))) return NodeFilter.FILTER_REJECT; }
+      return NodeFilter.FILTER_ACCEPT; } });
+    while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(function (n) {
+      var s = n.nodeValue, out = [], last = 0, m; g.re.lastIndex = 0;
+      while ((m = g.re.exec(s))) {
+        var i = glMatch(g, m[1]); if (i < 0 || done[i]) continue;
+        done[i] = 1; out.push(document.createTextNode(s.slice(last, m.index)));
+        var sp = document.createElement("span"); sp.className = "gl"; sp.setAttribute("data-gl", i); sp.textContent = m[1]; out.push(sp); last = m.index + m[1].length;
+      }
+      if (!out.length) return;
+      out.push(document.createTextNode(s.slice(last)));
+      var f = document.createDocumentFragment(); out.forEach(function (x) { f.appendChild(x); }); n.parentNode.replaceChild(f, n);
+    });
+    root.querySelectorAll(".gl").forEach(function (sp) { sp.onclick = function (ev) { ev.stopPropagation(); glPop(g.list[+sp.getAttribute("data-gl")]); }; });
+  }
+  function glPop(e) {
+    var old = document.getElementById("glp"); if (old) old.remove();
+    var d = document.createElement("div"); d.id = "glp"; d.className = "glp";
+    d.innerHTML = '<div class="glc"><button class="glx" aria-label="Закрити">×</button><b>' + esc(e.t) + "</b><p>" + esc(e.d) + "</p></div>";
+    d.onclick = function (ev) { if (ev.target === d || ev.target.className === "glx") d.remove(); };
+    document.body.appendChild(d);
+  }
+  function viewDict(c) {
+    var g = glossFor(c), txt = JSON.stringify([c.lessons, c.sku, c.cheats]);
+    var items = g.list.filter(function (e) { if (e.own) return true; return [e.t].concat(e.al).some(function (f) { return new RegExp("(?<![\\p{L}\\p{N}])" + f.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "iu").test(txt); }); });
+    items.sort(function (a, b) { return a.t.localeCompare(b.t, "uk"); });
+    var h = tabs(c, "dict") + '<h1>Словник</h1><p class="sub">Що означають скорочення і терміни цього розділу, простими словами. У уроках такі слова підкреслені: натисни, щоб побачити пояснення.</p><div class="search" style="margin:0 0 12px"><input id="ds" placeholder="Знайти термін"></div><div id="dl"></div>';
+    shell("Словник", true, h);
+    function draw(q) {
+      q = norm(q || "");
+      document.getElementById("dl").innerHTML = items.filter(function (e) { return !q || norm(e.t + " " + e.al.join(" ") + " " + e.d).indexOf(q) >= 0; }).map(function (e) {
+        return '<div class="card dict"><b>' + esc(e.t) + "</b>" + (e.al.length ? ' <span class="meta">' + esc(e.al.join(", ")) + "</span>" : "") + "<p>" + esc(e.d) + "</p></div>";
+      }).join("") || '<div class="empty">Не знайшов такого терміна</div>';
+    }
+    document.getElementById("ds").oninput = function () { draw(this.value); };
+    draw("");
   }
 
   /* ---------- quiz ---------- */
@@ -316,7 +378,7 @@
     h += '<div class="card"><h3 style="margin-top:0">Кому</h3><p>' + esc(s.who) + '</p><h3>Аргументи</h3><ul class="pl">' + s.args.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
     h += '<h3>Будь чесним</h3><ul class="pl minus">' + s.care.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
     h += "<h3>Альтернатива</h3><p>" + esc(s.alt) + "</p><h3>Допродаж</h3><p>" + s.upsell.map(function (x) { return '<span class="badge" style="margin:2px">' + esc(x) + "</span>"; }).join(" ") + "</p></div>";
-    shell(s.name, true, h);
+    shell(s.name, true, h); annotate($app.querySelector(".wrap:not(.top .wrap)") || $app, c);
   }
 
   /* ---------- calculator (stations) ---------- */
@@ -554,6 +616,7 @@
     var h = tabs(c, "cheat") + '<h1>Шпаргалка</h1><p class="sub">Короткі відповіді, коли клієнт поруч або на лінії.</p>';
     c.cheats.forEach(function (x) { h += '<div class="card"><b>' + esc(x.q) + "</b><p style=\"margin:6px 0 0\">" + esc(x.a) + "</p></div>"; });
     shell("Шпаргалка", true, h);
+    annotate($app, c);
   }
   function viewObj(c) {
     var h = tabs(c, "obj") + '<h1>Робота із запереченнями</h1><p class="sub">Спершу вислухай і уточни, що саме зупиняє. Потім відповідай.</p>';
@@ -649,6 +712,7 @@
         case "s": return viewSkuOne(c, p[3]);
         case "calc": return viewCalc(c);
         case "cheat": return viewCheat(c);
+        case "dict": return viewDict(c);
         case "obj": return viewObj(c);
         case "exam": return viewExam(c);
         default: return viewLearn(c);

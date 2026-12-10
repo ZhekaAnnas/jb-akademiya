@@ -97,7 +97,10 @@ body.has-bnav{padding-bottom:76px}
 .tile b{font-size:16px;line-height:1.25;letter-spacing:-.005em}
 .tile .meta{font-size:13px;color:var(--mute)}
 .tile .meta.go{color:var(--ink);font-weight:600}
-.tile.soon{display:none}
+.tile.soon{background:none;border-style:dashed;color:var(--mute);cursor:default;min-height:120px}
+.tile.soon:hover{transform:none;box-shadow:none;border-color:var(--line)}
+.tile.soon .ic{color:var(--mute)}
+.draft{display:inline-block;font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:2px 10px}
 .bar{height:4px;background:var(--line2);border-radius:4px;overflow:hidden;margin-top:auto}
 .bar i{display:block;height:100%;background:var(--red);border-radius:4px;transition:width .6s ease}
 
@@ -308,3 +311,6 @@ details.sect .ic{width:40px;height:40px;border-radius:10px;background:var(--fill
 .mini{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:15px}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+.law{margin:14px 0;padding:16px 18px;border-left:3px solid var(--ink);background:var(--fill);border-radius:0 var(--r-s) var(--r-s) 0;font-size:15px;line-height:1.6;white-space:pre-line;color:var(--ink2);font-family:Georgia,"Times New Roman",serif}
+.law:before{content:"Офіційний текст";display:block;font-family:var(--font);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin-bottom:6px}

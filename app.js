@@ -178,6 +178,8 @@
   /* ---------- home ---------- */
   var GROUPS = [
     ["Основи продажу", ["basics", "sales"]],
+    ["Посади і процеси", ["sm", "sklad"]],
+    ["Документи і закони", ["zpp"], [["reg", "Регламенти"], ["docs", "Положення і договори"]]],
     ["Енергонезалежність", ["stations", "inverters", "generators"]],
     ["Смартфони і гаджети", ["phones", "apple", "gadgets", "audio", "speakers", "wifi"]],
     ["Комп'ютери і екрани", ["laptops", "pc", "pcparts", "monitors", "tv"]],
@@ -187,7 +189,7 @@
   function examPassed(c) { var r = results[bestKey(c.id, "exam")]; return r != null && r >= (CFG.PASS_PERCENT || 80); }
   function tile(c) {
     var p = catProgress(c);
-    return '<a class="tile" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 24) + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta' + (p ? "" : " go") + '">' + (p ? (examPassed(c) ? "Іспит складено" : "Пройдено " + p + "%") : "Почати") + "</span></a>";
+    return '<a class="tile" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 24) + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + (c.draft ? ' · <span class="draft">Чернетка</span>' : "") + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta' + (p ? "" : " go") + '">' + (p ? (examPassed(c) ? "Іспит складено" : "Пройдено " + p + "%") : "Почати") + "</span></a>";
   }
   function viewHome() {
     var h = '<div class="hello"><p class="eyebrow">' + new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" }) + "</p><h1>Привіт, " + esc(user.first) + '</h1><p class="sub">Вчись між клієнтами, повертайся як до шпаргалки, складай іспити.</p></div>';
@@ -208,7 +210,7 @@
     GROUPS.forEach(function (g) {
       var cs = g[1].map(cat).filter(Boolean); if (!cs.length) return;
       cs.forEach(function (c) { used[c.id] = 1; });
-      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + "</div></div>";
+      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + (g[2] || []).map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
     });
     var rest = CATS.filter(function (c) { return !used[c.id]; });
     if (rest.length) h += '<div class="group"><h2>Інше</h2><div class="grid">' + rest.map(tile).join("") + "</div></div>";
@@ -228,7 +230,7 @@
   }
 
   function viewLearn(c) {
-    var h = tabs(c, "learn") + "<h1>" + esc(c.title) + '</h1><p class="sub">' + esc(c.intro) + "</p>";
+    var h = tabs(c, "learn") + "<h1>" + esc(c.title) + '</h1>' + (c.draft ? '<p><span class="draft">Чернетка · в розробці</span></p>' : "") + '<p class="sub">' + esc(c.intro) + "</p>";
     h += '<div class="list">';
     c.lessons.forEach(function (l) {
       var r = results[bestKey(c.id, l.id)];
@@ -250,6 +252,7 @@
         case "tip": return '<div class="note tip">' + b.v + "</div>";
         case "warn": return '<div class="note warn">' + b.v + "</div>";
         case "example": return '<div class="note ex">' + b.v + "</div>";
+        case "law": return '<blockquote class="law">' + esc(b.v) + "</blockquote>";
         case "formula": return '<div class="formula">' + b.v + "</div>";
         case "case": return '<div class="case"><b>' + noEmoji(b.title) + "</b>" + b.v + "</div>";
         case "template": return '<div class="tpl"><button class="copy" data-copy="' + esc(b.v) + '">' + ic("copy", 16) + "Копіювати</button>" + esc(b.v) + "</div>";

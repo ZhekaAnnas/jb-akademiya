@@ -40,9 +40,14 @@
     bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     alert: '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.3v.2"/>',
     target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+    scale: '<path d="M12 3v18M7 21h10M5 7h14M12 5.5 5 7M12 5.5 19 7"/><path d="M5 7 2.5 13a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/>',
+    wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8.5 8.5a2.1 2.1 0 0 1-3-3L18 10l-1.5-1.5"/><path d="M14.5 6.5 13 5l1.5-1.5a4 4 0 0 1 5.5 5"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9M7.5 5.2l9 4.6"/>',
+    folder: '<path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5h5l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
     logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'
   };
-  var CAT = { basics: "store", sales: "chat", stations: "battery", inverters: "sine", generators: "engine", printers3d: "cube", photo: "camera", action: "actioncam", drones: "drone", phones: "phone", audio: "headphones", speakers: "speaker", wifi: "wifi", gadgets: "watch", apple: "devices", laptops: "laptop", pc: "desktop", pcparts: "chip", monitors: "monitor", tv: "tv", etransport: "scooter", smallhome: "vacuum", consoles: "gamepad", vr: "vr" };
+  var CAT = { basics: "store", sales: "chat", stations: "battery", inverters: "sine", generators: "engine", printers3d: "cube", photo: "camera", action: "actioncam", drones: "drone", phones: "phone", audio: "headphones", speakers: "speaker", wifi: "wifi", gadgets: "watch", apple: "devices", laptops: "laptop", pc: "desktop", pcparts: "chip", monitors: "monitor", tv: "tv", etransport: "scooter", smallhome: "vacuum", consoles: "gamepad", vr: "vr", zpp: "scale", sm: "wrench", sklad: "box", reg: "folder", docs: "doc" };
   window.JB_ICON = function (name, size) {
     var s = size || 24;
     return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.book) + "</svg>";

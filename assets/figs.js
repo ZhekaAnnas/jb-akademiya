@@ -670,5 +670,30 @@
     line(84 + 60 / 194 * 200, 6, 84 + 60 / 194 * 200, 200, R, 1.5, "4 3") + t(84 + 60 / 194 * 200 + 4, 214, "салон авто влітку 60 °C+", { a: "start", s: 9.5, w: 700, f: R })
   ) };
 
+
+  F.et_mono = { cap: "Як керують моноколесом", svg: svg(360, 200,
+    [[60, -12, "нахил уперед", "прискорення", OK], [180, 0, "рівно", "стоїть / їде рівно", K], [300, 12, "нахил назад", "гальмування", R]].map(function (d) {
+      var cx = d[0], a = d[1] * Math.PI / 180, hx = cx + Math.sin(a) * 70, hy = 120 - Math.cos(a) * 70;
+      return circ(cx, 140, 26, W, K, 4) + circ(cx, 140, 6, G) + rect(cx - 16, 112, 32, 8, { fill: K, stroke: K, r: 2 }) +
+        line(cx, 112, hx, hy, d[4], 5) + circ(hx + Math.sin(a) * 10, hy - Math.cos(a) * 10, 9, d[4]) +
+        t(cx, 184, d[2], { s: 11, w: 800, f: d[4] }) + t(cx, 198, d[3], { s: 9.5, f: G });
+    }).join("") + t(180, 16, "Гіроскопи бачать нахил, мотор тримає рівновагу", { s: 11, w: 700 })
+  ) };
+
+  F.cn_choose = { cap: "Як обрати консоль: де грати і в що", svg: svg(360, 230,
+    [["📺 На телевізорі", "PS5 · Xbox Series X / S", K, 10], ["🎒 У руках", "Switch Lite · Steam Deck OLED", "#2F6FDB", 80], ["🔁 І там, і там", "Switch OLED · Switch 2", R, 150]].map(function (r) {
+      return rect(8, r[3], 344, 60, { r: 12, stroke: r[2], sw: 2 }) + t(22, r[3] + 26, r[0], { a: "start", s: 13, w: 800, f: r[2] }) + t(22, r[3] + 46, r[1], { a: "start", s: 11, w: 600 });
+    }).join("")
+  ) };
+
+  F.vr_types = { cap: "VR, AR і MR: у чому різниця", svg: svg(360, 190,
+    [[60, "VR", "світ замінено", "#7B4FD6"], [180, "AR", "поверх реального", "#2F6FDB"], [300, "MR", "взаємодія з кімнатою", R]].map(function (d, i) {
+      var x = d[0] - 50;
+      var inner = i === 0 ? rect(x, 30, 100, 80, { fill: "#2B1F4A", stroke: "none", r: 8 }) + t(d[0], 76, "🌌", { s: 26 }) :
+        rect(x, 30, 100, 80, { fill: "#EAF2FB", stroke: "none", r: 8 }) + rect(x + 10, 80, 80, 30, { fill: "#C9B79C", stroke: "none", r: 2 }) + (i === 1 ? rect(x + 20, 40, 60, 32, { fill: "#2F6FDB", stroke: W, r: 4, op: 0.85 }) + t(d[0], 61, "🎬", { s: 14 }) : t(d[0] + 10, 84, "🐱", { s: 22 }) + t(d[0] - 22, 64, "✨", { s: 16 }));
+      return rect(x - 4, 26, 108, 88, { r: 10, stroke: d[3], sw: 2.5 }) + inner + t(d[0], 140, d[1], { s: 16, w: 800, f: d[3] }) + t(d[0], 160, d[2], { s: 10, f: G });
+    }).join("") + t(180, 184, "Quest 3 вміє VR і MR · XREAL = AR-екран", { s: 10.5, w: 700 })
+  ) };
+
   window.JB_FIGS = F;
 })();

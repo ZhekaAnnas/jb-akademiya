@@ -35,6 +35,9 @@ JB.VIS = {
   "et-select": [[1, { t: "skus", cap: "Міські й потужні", ids: [["segway-f2-ii", "Легкий"], ["segway-max-g3", "Комфорт"], ["kugoo-g4", "Потужний"]] }]],
   "sh-robot": [[0, { t: "fig", fig: "sh_robot" }], [1, { t: "skus", cap: "Популярні роботи", ids: [["dreame-d20-ultra", "Dreame"], ["roborock-saros-10r", "Найнижчий"], ["roborock-qrevo-5ae", "Велика площа"]] }]],
   "sh-hair": [[1, { t: "skus", cap: "Приклади", ids: [["dyson-supersonic-r", "Фен преміум"], ["shark-flexstyle", "Мультистайлер"], ["philips-bhd720", "Фен"]] }]],
-  "bs-steps": [[0, { t: "fig", fig: "bs_steps" }]],
+  "bs-process": [[0, { t: "fig", fig: "bs_steps" }]],
+  "bs-needs": [[1, { t: "fig", fig: "bs_ppf" }], [3, { t: "fig", fig: "bs_iceberg" }]],
+  "bs-hall": [[0, { t: "fig", fig: "bs_hall" }]],
+  "bs-dress": [[1, { t: "fig", fig: "bs_dress" }]],
   "bs-services": [[1, { t: "fig", fig: "bs_services" }]]
 };

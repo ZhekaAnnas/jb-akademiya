@@ -39,6 +39,17 @@
   function fmt(n) { return Math.round(n).toLocaleString("uk-UA"); }
   function toast(t) { var el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); setTimeout(function () { el.classList.add("on"); }, 10); setTimeout(function () { el.classList.remove("on"); setTimeout(function () { el.remove(); }, 300); }, 2200); }
   function go(h) { location.hash = h; }
+  function ic(n, s) { return window.JB_ICON ? window.JB_ICON(n, s) : ""; }
+  function cic(id, s) { return window.JB_CATICON ? window.JB_CATICON(id, s) : ""; }
+  function noEmoji(s) { return String(s).replace(/(\p{Extended_Pictographic}|[\u2600-\u27BF])\uFE0F?\s?/gu, function (m) { return /[\u2713\u2715\u2717\u2192\u2190]/.test(m) ? m : ""; }); }
+  function initials(u) { return ((u.first || "?")[0] + ((u.last || "")[0] || "")).toUpperCase(); }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function markActive() { var d = load("jb_days", []); var t = today(); if (d[d.length - 1] !== t) { d.push(t); if (d.length > 60) d = d.slice(-60); save("jb_days", d); } }
+  function streak() {
+    var d = load("jb_days", []), n = 0, cur = new Date();
+    for (var k = 0; k < 60; k++) { var s = cur.getFullYear() + "-" + (cur.getMonth() + 1) + "-" + cur.getDate(); if (d.indexOf(s) >= 0) n++; else if (k > 0) break; cur.setDate(cur.getDate() - 1); }
+    return n;
+  }
 
   var user = load(LS_USER, null);
   if (user && !user.first) user = null; // старий формат входу
@@ -62,22 +73,33 @@
   function shell(title, back, body) {
     $app.innerHTML =
       '<div class="top"><div class="wrap">' +
-      (back ? '<button class="back" aria-label="Назад" onclick="history.length>1?history.back():location.hash=\'#/\'">‹</button>' : "") +
+      (back ? '<button class="back" aria-label="Назад" id="bk0">' + ic("back", 22) + "</button>" : "") +
       '<a class="logo" href="#/">' + window.JB_LOGO + '<small>Академія</small></a>' +
-      '<span class="sp"></span>' +
-      (user ? '<button class="who" onclick="location.hash=\'#/me\'">👤 ' + esc(user.first) + "</button>" : "") +
+      '<span class="sp"></span>' + topnav() +
+      (user ? '<button class="who" aria-label="Мій прогрес" title="' + esc(fullName(user)) + '" onclick="location.hash=\'#/me\'">' + esc(initials(user)) + "</button>" : "") +
       '</div></div><div class="wrap">' + body + '<div class="foot">Академія JustBuy · навчання для магазину і кол-центру</div></div>' + bnav();
     document.body.classList.add("has-bnav");
     window.scrollTo(0, 0);
+    var bk = document.getElementById("bk0");
+    if (bk) bk.onclick = function () { if (NAV > 1) history.back(); else go(parentOf(location.hash)); };
+    var t = $app.querySelector(".tab.on"); if (t && t.scrollIntoView) t.scrollIntoView({ inline: "center", block: "nearest" });
+    document.title = (title ? title + " · " : "") + "Академія JustBuy";
+  }
+  var NAV = 0;
+  window.addEventListener("hashchange", function () { NAV++; });
+  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; return "#/"; }
+  function topnav() {
+    var h = location.hash || "#/", s = h.indexOf("#/search") === 0, m = h.indexOf("#/me") === 0;
+    return '<nav class="topnav"><a class="' + (!s && !m ? "on" : "") + '" href="#/">Головна</a><a class="' + (s ? "on" : "") + '" href="#/search/">' + ic("search", 16) + 'Пошук</a><a class="' + (m ? "on" : "") + '" href="#/me">Мій прогрес</a></nav>';
   }
 
   function bnav() {
     var h = location.hash || "#/";
     var on = function (t) { return t ? " on" : ""; };
     var isSearch = h.indexOf("#/search") === 0, isMe = h.indexOf("#/me") === 0, isHome = !isSearch && !isMe;
-    return '<nav class="bnav"><a class="' + on(isHome) + '" href="#/"><span class="i">🏠</span>Головна</a>' +
-      '<a class="' + on(isSearch) + '" href="#/search/"><span class="i">🔍</span>Пошук</a>' +
-      '<a class="' + on(isMe) + '" href="#/me"><span class="i">👤</span>Мій прогрес</a></nav>';
+    return '<nav class="bnav"><a class="' + on(isHome) + '" href="#/">' + ic("home", 22) + 'Головна</a>' +
+      '<a class="' + on(isSearch) + '" href="#/search/">' + ic("search", 22) + 'Пошук</a>' +
+      '<a class="' + on(isMe) + '" href="#/me">' + ic("chart", 22) + 'Мій прогрес</a></nav>';
   }
 
   /* ---------- login ---------- */
@@ -87,7 +109,7 @@
     $app.innerHTML =
       '<div class="login"><div class="box">' +
       '<div class="logo">' + window.JB_LOGO + '</div>' +
-      "<p>Академія продажу</p>" +
+      "<h1>Академія</h1><p>Навчання для магазину і кол-центру. Увійди, щоб продовжити.</p>" +
       '<input id="lf" placeholder="Ім\'я" autocomplete="given-name">' +
       '<input id="ll" placeholder="Прізвище" autocomplete="family-name">' +
       (demo ? "" : '<input id="lp" placeholder="PIN-код" inputmode="numeric" type="password">') +
@@ -123,7 +145,7 @@
     document.body.classList.remove("has-bnav");
     $app.innerHTML =
       '<div class="login"><div class="box">' +
-      '<div class="logo">' + window.JB_LOGO + '</div><p>Реєстрація в Академії</p>' +
+      '<div class="logo">' + window.JB_LOGO + '</div><h1>Реєстрація</h1><p>Керівник підтвердить доступ.</p>' +
       '<input id="rf" placeholder="Ім\'я" autocomplete="given-name">' +
       '<input id="rl" placeholder="Прізвище" autocomplete="family-name">' +
       '<select id="rr"><option value="">Посада</option><option>Продавець</option><option>Оператор кол-центру</option><option>Інше</option></select>' +
@@ -143,7 +165,7 @@
       rb.disabled = true; rb.textContent = "Надсилаю…";
       api({ action: "register", first: f, last: l, role: r, pin: p1 }).then(function (res) {
         if (!res.ok) { re.textContent = res.error || "Не вдалось"; rb.disabled = false; rb.textContent = "Надіслати заявку"; return; }
-        $app.querySelector(".box").innerHTML = '<div class="logo">' + window.JB_LOGO + '</div><h2 style="text-align:center">Заявку надіслано ✓</h2><p>Керівник підтвердить доступ, і ти зможеш увійти зі своїм ім\'ям, прізвищем і PIN.</p><button class="btn block" id="bk">До входу</button>';
+        $app.querySelector(".box").innerHTML = '<div class="logo">' + window.JB_LOGO + '</div><h1>Заявку надіслано</h1><p>Керівник підтвердить доступ, і ти зможеш увійти зі своїм ім\'ям, прізвищем і PIN.</p><button class="btn block" id="bk">До входу</button>';
         document.getElementById("bk").onclick = viewLogin;
       }).catch(function () { re.textContent = "Немає зв'язку. Спробуй ще раз."; rb.disabled = false; rb.textContent = "Надіслати заявку"; });
     };
@@ -154,16 +176,42 @@
   }
 
   /* ---------- home ---------- */
+  var GROUPS = [
+    ["Основи продажу", ["basics", "sales"]],
+    ["Енергонезалежність", ["stations", "inverters", "generators"]],
+    ["Смартфони і гаджети", ["phones", "apple", "gadgets", "audio", "speakers", "wifi"]],
+    ["Комп'ютери і екрани", ["laptops", "pc", "pcparts", "monitors", "tv"]],
+    ["Фото, відео, дрони", ["photo", "action", "drones"]],
+    ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
+  ];
+  function examPassed(c) { var r = results[bestKey(c.id, "exam")]; return r != null && r >= (CFG.PASS_PERCENT || 80); }
+  function tile(c) {
+    var p = catProgress(c);
+    return '<a class="tile" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 24) + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta' + (p ? "" : " go") + '">' + (p ? (examPassed(c) ? "Іспит складено" : "Пройдено " + p + "%") : "Почати") + "</span></a>";
+  }
   function viewHome() {
-    var h = '<div class="search"><input id="sq" placeholder="Пошук: «котел», «чайник», «гарантія»…" autocomplete="off"></div>';
-    h += "<h1>Привіт, " + esc(user.first) + "!</h1><p class=\"sub\">Обери категорію. Вчись, повертайся як до шпаргалки, проходь тести.</p>";
-    h += '<div class="grid">';
-    CATS.forEach(function (c) {
-      var p = catProgress(c);
-      h += '<button class="tile" onclick="location.hash=\'#/c/' + c.id + '\'"><span class="ic">' + c.icon + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + (c.sku.length ? " · " + c.sku.length + " SKU" : "") + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta">Пройдено ' + p + "%</span></button>";
+    var h = '<div class="hello"><p class="eyebrow">' + new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" }) + "</p><h1>Привіт, " + esc(user.first) + '</h1><p class="sub">Вчись між клієнтами, повертайся як до шпаргалки, складай іспити.</p></div>';
+    h += '<div class="search">' + ic("search", 20) + '<input id="sq" type="search" aria-label="Пошук" placeholder="Пошук: «котел», «розстрочка», «DELTA 3»" autocomplete="off"></div>';
+    var last = load("jb_last", null), lc = last && cat(last.c), ll = lc && lc.lessons.filter(function (l) { return l.id === last.l; })[0];
+    var done = 0, total = 0; CATS.forEach(function (c) { c.lessons.forEach(function (l) { total++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= (CFG.PASS_PERCENT || 80)) done++; }); });
+    if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(ll.title) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
+    h += '<div class="stats"><div><b>' + done + "</b>уроків складено з " + total + '</div><div><b>' + streak() + "</b>днів поспіль</div><div><b>" + CATS.filter(examPassed).length + "</b>іспитів складено</div></div>";
+    var path = ["basics", "sales", "phones", "stations"].map(cat).filter(Boolean), curSet = false;
+    h += '<div class="group"><h2>Твій шлях новачка</h2><p class="sub">Спочатку стандарти і навички продажу, далі головні категорії магазину.</p><div class="path">';
+    path.forEach(function (c, i) {
+      var ok = examPassed(c) || catProgress(c) === 100, cls = ok ? " done" : !curSet ? " cur" : "";
+      if (!ok && !curSet) curSet = true;
+      h += '<a class="step' + cls + '" href="#/c/' + c.id + '"><span class="n">' + (ok ? ic("check", 16) : i + 1) + "</span><b>" + esc(c.title) + "</b><span>" + (ok ? "Готово" : (["День 1", "День 1–2", "Тиждень 1", "Тиждень 1"][i] || "") + " · " + uroky(c.lessons.length)) + "</span></a>";
     });
-    (JB.SOON || []).filter(function (s) { return !cat(s.id); }).forEach(function (s) { h += '<div class="tile soon"><span class="ic">' + s.icon + "</span><b>" + esc(s.title) + "</b></div>"; });
-    h += "</div>";
+    h += "</div></div>";
+    var used = {};
+    GROUPS.forEach(function (g) {
+      var cs = g[1].map(cat).filter(Boolean); if (!cs.length) return;
+      cs.forEach(function (c) { used[c.id] = 1; });
+      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + "</div></div>";
+    });
+    var rest = CATS.filter(function (c) { return !used[c.id]; });
+    if (rest.length) h += '<div class="group"><h2>Інше</h2><div class="grid">' + rest.map(tile).join("") + "</div></div>";
     shell("", false, h);
     var sq = document.getElementById("sq");
     sq.onkeydown = function (e) { if (e.key === "Enter" && sq.value.trim()) go("#/search/" + encodeURIComponent(sq.value.trim())); };
@@ -172,44 +220,45 @@
   function uroky(n) { var m10 = n % 10, m100 = n % 100; return n + (m10 === 1 && m100 !== 11 ? " урок" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? " уроки" : " уроків"); }
 
   /* ---------- category ---------- */
-  var TABS = [["learn", "📚 Навчання"], ["sku", "🏆 Топ SKU"], ["calc", "🧮 Калькулятор"], ["dict", "📖 Словник"], ["cheat", "⚡ Шпаргалка"], ["obj", "💬 Заперечення"], ["exam", "🎯 Іспит"]];
+  var TABS = [["learn", "Уроки"], ["sku", "Моделі"], ["calc", "Калькулятор"], ["dict", "Словник"], ["cheat", "Шпаргалка"], ["obj", "Заперечення"], ["exam", "Іспит"]];
   function tabs(c, on) {
     return '<div class="tabs">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators") && (t[0] !== "sku" || (c.sku && c.sku.length)); }).map(function (t) {
-      return '<button class="tab' + (t[0] === on ? " on" : "") + '" onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
+      return '<button class="tab' + (t[0] === on ? " on" : "") + '"' + (t[0] === on ? ' aria-current="page"' : "") + ' onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
     }).join("") + "</div>";
   }
 
   function viewLearn(c) {
-    var h = tabs(c, "learn") + "<h1>" + c.icon + " " + esc(c.title) + '</h1><p class="sub">' + esc(c.intro) + "</p>";
+    var h = tabs(c, "learn") + "<h1>" + esc(c.title) + '</h1><p class="sub">' + esc(c.intro) + "</p>";
     h += '<div class="list">';
     c.lessons.forEach(function (l) {
       var r = results[bestKey(c.id, l.id)];
-      var b = r == null ? '<span class="badge">' + l.minutes + " хв</span>" : (r >= (CFG.PASS_PERCENT || 80) ? '<span class="badge ok">✓ ' + r + "%</span>" : '<span class="badge">' + r + "%</span>");
-      h += '<button class="row" onclick="location.hash=\'#/c/' + c.id + "/l/" + l.id + '\'"><span class="t"><b>' + esc(l.title) + "</b><span>" + l.quiz.length + " питань у тесті</span></span>" + b + "</button>";
+      var b = r == null ? "" : (r >= (CFG.PASS_PERCENT || 80) ? '<span class="badge ok">' + r + "%</span>" : '<span class="badge">' + r + "%</span>");
+      h += '<button class="row" onclick="location.hash=\'#/c/' + c.id + "/l/" + l.id + '\'"><span class="t"><b>' + esc(noEmoji(l.title)) + "</b><span>" + l.minutes + " хв · тест " + l.quiz.length + " питань</span></span>" + b + '<span class="chev">' + ic("next", 18) + "</span></button>";
     });
     h += "</div>";
-    h += '<p class="sub" style="font-size:13px">Оновлено ' + esc(c.updated) + " · Відповідальний: " + esc(c.owner) + "</p>";
+    h += '<a class="btn dark" href="#/c/' + c.id + '/exam">Скласти іспит розділу</a><p class="sub" style="font-size:13px;margin-top:24px">Оновлено ' + esc(c.updated) + "</p>";
     shell(c.title, true, h);
   }
 
+  var HN = 0;
   function renderBlocks(blocks, c) {
     return blocks.map(function (b) {
       switch (b.t) {
         case "p": return "<p>" + b.v + "</p>";
-        case "h": return "<h3>" + b.v + "</h3>";
+        case "h": return '<h3 id="h' + (HN++) + '">' + noEmoji(b.v) + "</h3>";
         case "list": return "<ul>" + b.v.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
         case "tip": return '<div class="note tip">' + b.v + "</div>";
         case "warn": return '<div class="note warn">' + b.v + "</div>";
         case "example": return '<div class="note ex">' + b.v + "</div>";
         case "formula": return '<div class="formula">' + b.v + "</div>";
-        case "case": return '<div class="case"><b>' + b.title + "</b>" + b.v + "</div>";
-        case "template": return '<div class="tpl"><button class="copy" data-copy="' + esc(b.v) + '">Копіювати</button>' + esc(b.v) + "</div>";
-        case "table": return '<div class="tbl"><table><thead><tr>' + b.head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr></thead><tbody>" + b.rows.map(function (r) { return "<tr>" + r.map(function (x) { return "<td>" + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+        case "case": return '<div class="case"><b>' + noEmoji(b.title) + "</b>" + b.v + "</div>";
+        case "template": return '<div class="tpl"><button class="copy" data-copy="' + esc(b.v) + '">' + ic("copy", 16) + "Копіювати</button>" + esc(b.v) + "</div>";
+        case "table": return '<div class="tbl"><table><thead><tr>' + b.head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr></thead><tbody>" + b.rows.map(function (r) { return "<tr>" + r.map(function (x, k) { return '<td data-label="' + esc(strip(b.head[k] || "")) + '">' + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
         case "fig": var f = (window.JB_FIGS || {})[b.fig]; return f ? '<figure class="fig">' + f.svg + "<figcaption>" + esc(b.cap || f.cap) + "</figcaption></figure>" : "";
         case "skus": return '<div class="pics-wrap"><div class="pics">' + b.ids.map(function (x) {
             var s = c && c.sku.filter(function (k) { return k.id === x[0]; })[0]; if (!s) return "";
             return '<a class="pic" href="#/c/' + c.id + "/s/" + s.id + '"><span class="ph"><img loading="lazy" src="' + esc(s.img) + '" alt=""></span><b>' + esc(x[1]) + "</b><span>" + esc(s.name) + "</span></a>";
-          }).join("") + '</div><div class="pics-cap">📷 ' + esc(b.cap || "Приклади з асортименту") + " · натисни, щоб відкрити картку</div></div>";
+          }).join("") + '</div><div class="pics-cap">' + esc(b.cap || "Приклади з асортименту") + " · натисни, щоб відкрити картку</div></div>";
         default: return "";
       }
     }).join("");
@@ -224,9 +273,14 @@
     var idx = -1; c.lessons.forEach(function (l, i) { if (l.id === lid) idx = i; });
     var l = c.lessons[idx]; if (!l) return go("#/c/" + c.id);
     var next = c.lessons[idx + 1];
-    var h = tabs(c, "learn") + '<div class="lesson"><h1>' + esc(l.title) + '</h1><p class="sub">≈ ' + l.minutes + ' хв читання · <span class="gl-hint">підкреслені слова натискай: там пояснення</span></p>' + renderBlocks(l.blocks, c) + "</div>";
-    h += '<div class="btns"><a class="btn" href="#/c/' + c.id + "/q/" + l.id + '">🎯 Пройти тест (' + l.quiz.length + ")</a>" + (next ? '<a class="btn ghost" href="#/c/' + c.id + "/l/" + next.id + '">Далі: ' + esc(next.title) + "</a>" : "") + "</div>";
+    HN = 0; save("jb_last", { c: c.id, l: l.id }); markActive();
+    var body = renderBlocks(l.blocks, c), heads = l.blocks.filter(function (b) { return b.t === "h"; });
+    var h = tabs(c, "learn") + '<div class="lesson-wrap"><div class="lesson"><p class="eyebrow">' + esc(c.title) + " · урок " + (idx + 1) + " / " + c.lessons.length + "</p><h1>" + esc(noEmoji(l.title).replace(/^\d+\.\s*/, "")) + '</h1><p class="sub">' + l.minutes + ' хв читання · <span class="gl-hint">підкреслені слова натискай: там пояснення</span></p>' + body;
+    h += '<div class="btns"><a class="btn" href="#/c/' + c.id + "/q/" + l.id + '">Пройти тест · ' + l.quiz.length + " питань</a>" + (next ? '<a class="btn ghost" href="#/c/' + c.id + "/l/" + next.id + '">Далі: ' + esc(noEmoji(next.title)) + "</a>" : "") + "</div></div>";
+    h += heads.length > 1 ? '<aside class="toc"><b>У цьому уроці</b>' + heads.map(function (b, k) { return '<a href="javascript:void 0" data-h="h' + k + '">' + esc(noEmoji(strip(b.v))) + "</a>"; }).join("") + "</aside>" : "";
+    h += "</div>";
     shell(l.title, true, h);
+    $app.querySelectorAll(".toc a").forEach(function (a) { a.onclick = function () { var t = document.getElementById(a.getAttribute("data-h")); if (t) t.scrollIntoView({ behavior: "smooth" }); }; });
     annotate($app.querySelector(".lesson"), c);
     bindCopy();
   }
@@ -261,7 +315,7 @@
       while ((m = g.re.exec(s))) {
         var i = glMatch(g, m[1]); if (i < 0 || done[i]) continue;
         done[i] = 1; out.push(document.createTextNode(s.slice(last, m.index)));
-        var sp = document.createElement("span"); sp.className = "gl"; sp.setAttribute("data-gl", i); sp.textContent = m[1]; out.push(sp); last = m.index + m[1].length;
+        var sp = document.createElement("button"); sp.type = "button"; sp.className = "gl"; sp.setAttribute("data-gl", i); sp.textContent = m[1]; out.push(sp); last = m.index + m[1].length;
       }
       if (!out.length) return;
       out.push(document.createTextNode(s.slice(last)));
@@ -272,9 +326,12 @@
   function glPop(e) {
     var old = document.getElementById("glp"); if (old) old.remove();
     var d = document.createElement("div"); d.id = "glp"; d.className = "glp";
-    d.innerHTML = '<div class="glc"><button class="glx" aria-label="Закрити">×</button><b>' + esc(e.t) + "</b><p>" + esc(e.d) + "</p></div>";
-    d.onclick = function (ev) { if (ev.target === d || ev.target.className === "glx") d.remove(); };
-    document.body.appendChild(d);
+    d.innerHTML = '<div class="glc" role="dialog" aria-modal="true" aria-label="' + esc(e.t) + '"><button class="glx" aria-label="Закрити">' + ic("x", 18) + "</button><b>" + esc(e.t) + "</b><p>" + esc(e.d) + "</p></div>";
+    function close() { d.remove(); document.removeEventListener("keydown", onk); }
+    function onk(ev) { if (ev.key === "Escape") close(); }
+    d.onclick = function (ev) { if (ev.target === d || ev.target.closest(".glx")) close(); };
+    document.addEventListener("keydown", onk);
+    document.body.appendChild(d); d.querySelector(".glx").focus();
   }
   function viewDict(c) {
     var g = glossFor(c), txt = JSON.stringify([c.lessons, c.sku, c.cheats]);
@@ -285,7 +342,7 @@
     function draw(q) {
       q = norm(q || "");
       document.getElementById("dl").innerHTML = items.filter(function (e) { return !q || norm(e.t + " " + e.al.join(" ") + " " + e.d).indexOf(q) >= 0; }).map(function (e) {
-        return '<div class="card dict"><b>' + esc(e.t) + "</b>" + (e.al.length ? ' <span class="meta">' + esc(e.al.join(", ")) + "</span>" : "") + "<p>" + esc(e.d) + "</p></div>";
+        return '<div class="dict"><b>' + esc(e.t) + "</b>" + (e.al.length ? ' <span class="meta">' + esc(e.al.join(", ")) + "</span>" : "") + "<p>" + esc(e.d) + "</p></div>";
       }).join("") || '<div class="empty">Не знайшов такого терміна</div>';
     }
     document.getElementById("ds").oninput = function () { draw(this.value); };
@@ -294,10 +351,13 @@
 
   /* ---------- quiz ---------- */
   function runQuiz(c, testId, title, questions) {
-    var qs = shuffle(questions), i = 0, right = 0, answered = false;
+    var qs = shuffle(questions).map(function (q) {
+      var idx = shuffle(q.a.map(function (_, j) { return j; }));
+      return { q: q.q, a: idx.map(function (j) { return q.a[j]; }), c: idx.indexOf(q.c), why: q.why };
+    }), i = 0, right = 0, answered = false;
     function draw() {
       var q = qs[i];
-      var h = tabs(c, testId === "exam" ? "exam" : "learn") + "<h1>" + esc(title) + '</h1><div class="card"><div class="progress">Питання ' + (i + 1) + " з " + qs.length + '</div><div class="q">' + esc(q.q) + "</div>";
+      var h = tabs(c, testId === "exam" ? "exam" : "learn") + "<h1>" + esc(title) + '</h1><div class="card"><div class="progress">Питання ' + (i + 1) + " з " + qs.length + '</div><div class="qbar"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div><div class="q">' + esc(q.q) + "</div>";
       q.a.forEach(function (a, k) { h += '<button class="opt" data-k="' + k + '">' + esc(a) + "</button>"; });
       h += '<div id="wh"></div></div>';
       shell(title, true, h);
@@ -309,23 +369,26 @@
           $app.querySelectorAll(".opt").forEach(function (o) { var ok = +o.getAttribute("data-k") === q.c; if (ok) o.classList.add("right"); });
           if (k === q.c) right++; else b.classList.add("wrong");
           var last = i === qs.length - 1;
-          document.getElementById("wh").innerHTML = '<div class="why">' + (k === q.c ? "✅ Правильно. " : "❌ Ні. ") + esc(q.why) + '</div><button class="btn block" id="nx">' + (last ? "Результат" : "Далі") + "</button>";
+          document.getElementById("wh").innerHTML = '<div class="why">' + (k === q.c ? '<b class="ok">Правильно.</b> ' : '<b class="no">Не зовсім.</b> ') + esc(q.why) + '</div><button class="btn block" id="nx">' + (last ? "Результат" : "Далі") + "</button>";
           document.getElementById("nx").onclick = function () { if (last) finish(); else { i++; draw(); } };
         };
       });
     }
     function finish() {
+      markActive();
       var pct = Math.round(right / qs.length * 100);
       var pass = pct >= (CFG.PASS_PERCENT || 80);
       var k = bestKey(c.id, testId);
       if (results[k] == null || pct > results[k]) { results[k] = pct; save(LS_RES, results); }
-      var h = tabs(c, testId === "exam" ? "exam" : "learn") + "<h1>" + esc(title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + '%</div><p>' + right + " з " + qs.length + " правильно</p><p><b>" + (pass ? "✅ Тему зараховано" : "Ще раз: для заліку потрібно " + (CFG.PASS_PERCENT || 80) + "%") + '</b></p><p class="sub" id="sv">' + (CFG.API_URL ? "Зберігаю результат…" : "Демо-режим: результат збережено на цьому пристрої") + "</p></div>";
-      h += '<div class="btns"><button class="btn" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/c/' + c.id + '">До уроків</a></div>';
+      var h = tabs(c, testId === "exam" ? "exam" : "learn") + "<h1>" + esc(title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + '%</div><p>' + right + " з " + qs.length + " правильно</p><p><b>" + (pass ? "Тему зараховано" : "Ще раз: для заліку потрібно " + (CFG.PASS_PERCENT || 80) + "%") + '</b></p><p class="sub" id="sv">' + (CFG.API_URL ? "Зберігаю результат…" : "Демо-режим: результат збережено на цьому пристрої") + "</p></div>";
+      var li = -1; c.lessons.forEach(function (l, n) { if (l.id === testId) li = n; });
+      var nxt = li >= 0 ? c.lessons[li + 1] : null;
+      h += '<div class="btns">' + (pass && nxt ? '<a class="btn" href="#/c/' + c.id + "/l/" + nxt.id + '">Далі: ' + esc(nxt.title) + "</a>" : "") + (pass && li >= 0 && !nxt ? '<a class="btn" href="#/c/' + c.id + '/exam">Скласти іспит розділу</a>' : "") + '<button class="btn' + (pass ? " ghost" : "") + '" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/c/' + c.id + '">До уроків</a></div>';
       shell(title, true, h);
       document.getElementById("rt").onclick = function () { runQuiz(c, testId, title, questions); };
       if (CFG.API_URL) {
         api({ action: "result", id: user.id, pin: user.pin, cat: c.id, catTitle: c.title, test: testId, testTitle: title, score: right, max: qs.length, pct: pct })
-          .then(function (r) { document.getElementById("sv").textContent = r.ok ? "Результат збережено ✓" : "Не вдалось зберегти: " + (r.error || ""); })
+          .then(function (r) { document.getElementById("sv").textContent = r.ok ? "Результат збережено" : "Не вдалось зберегти: " + (r.error || ""); })
           .catch(function () { document.getElementById("sv").textContent = "Немає зв'язку, результат збережено лише на пристрої"; });
       }
     }
@@ -414,20 +477,20 @@
     ["projector", "Проектор", 150, "Будинок і дача", 3, 1, 1, false, false]
   ];
   var PRESETS = [
-    ["🏢 Блекаут у квартирі", { router: 1, onu: 1, phone: 2, laptop: 1, led: 2, tv: 1 }, 4],
-    ["🔥 Котел", { boiler: 1, circ: 1, router: 1, led: 1 }, 8],
-    ["💻 Робота з дому", { router: 1, onu: 1, laptop: 1, phone: 1, led: 1 }, 8],
-    ["🧊 Холодильник і кухня", { fridge: 1, kettle: 1, micro: 1, router: 1, led: 1 }, 8],
-    ["🏡 Приватний будинок", { boiler: 1, circ: 1, fridge: 1, pump: 1, router: 1, led: 3, tv: 1 }, 12],
-    ["⛺ Дача і похід", { phone: 2, led: 2, carfridge: 1, projector: 1 }, 24]
+    ["Блекаут у квартирі", { router: 1, onu: 1, phone: 2, laptop: 1, led: 2, tv: 1 }, 4],
+    ["Котел", { boiler: 1, circ: 1, router: 1, led: 1 }, 8],
+    ["Робота з дому", { router: 1, onu: 1, laptop: 1, phone: 1, led: 1 }, 8],
+    ["Холодильник і кухня", { fridge: 1, kettle: 1, micro: 1, router: 1, led: 1 }, 8],
+    ["Приватний будинок", { boiler: 1, circ: 1, fridge: 1, pump: 1, router: 1, led: 3, tv: 1 }, 12],
+    ["Дача і похід", { phone: 2, led: 2, carfridge: 1, projector: 1 }, 24]
   ];
   var EFF = 0.85, RESERVE = 1, POWER_RESERVE = 1.15;
   var GPRESETS = [
-    ["🔥 Котел і базове", { boiler: 1, circ: 1, fridge: 1, router: 1, led: 3 }, 8],
-    ["🏡 Приватний будинок", { boiler: 1, circ: 1, fridge: 1, pump: 1, router: 1, led: 4, tv: 1, kettle: 1 }, 12],
-    ["💻 Робота з дому", { router: 1, onu: 1, pc: 1, led: 2, fridge: 1, kettle: 1 }, 8],
-    ["🏪 Магазин / кав'ярня", { coffee: 1, fridge: 2, pc: 1, router: 1, led: 6 }, 10],
-    ["🔨 Дача і будова", { tool: 1, pump: 1, led: 2, kettle: 1 }, 6]
+    ["Котел і базове", { boiler: 1, circ: 1, fridge: 1, router: 1, led: 3 }, 8],
+    ["Приватний будинок", { boiler: 1, circ: 1, fridge: 1, pump: 1, router: 1, led: 4, tv: 1, kettle: 1 }, 12],
+    ["Робота з дому", { router: 1, onu: 1, pc: 1, led: 2, fridge: 1, kettle: 1 }, 8],
+    ["Магазин / кав'ярня", { coffee: 1, fridge: 2, pc: 1, router: 1, led: 6 }, 10],
+    ["Дача і будова", { tool: 1, pump: 1, led: 2, kettle: 1 }, 6]
   ];
   var SENS = { boiler: 1, circ: 1, pc: 1, gpc: 1, laptop: 1, glaptop: 1, tv: 1, router: 1, onu: 1, starlink: 1, cpap: 1, projector: 1 };
   var CKEY = "jb_calc2", GEN = false;
@@ -544,7 +607,7 @@
     if (pick.length) {
       h += '<div class="card"><b>Не забудь запропонувати</b><ul class="pl"><li>Easy Care: заміна, якщо ремонт довше 10 днів (≈10% ціни)</li><li>ТехноРятівник: падіння, волога, удари (≈12%)</li>' +
         (calc.hours >= 8 ? "<li>Сонячна панель або додаткова батарея: відключення довге</li>" : "") + (n.items.length > 2 ? "<li>Подовжувач, якщо розеток у станції мало</li>" : "") + "</ul></div>";
-      h += '<button class="btn block" id="cp">📋 Скопіювати розрахунок для клієнта</button>';
+      h += '<button class="btn block" id="cp">Скопіювати розрахунок для клієнта</button>';
     }
     rec.innerHTML = h;
     var cp = document.getElementById("cp");
@@ -585,7 +648,7 @@
       var others = fit.filter(function (s) { return pick.indexOf(s) < 0; }).slice(0, 4);
       if (others.length) h += "<h3>Також підходять</h3>" + genRows(c, others, n);
       h += '<div class="card"><b>Не забудь запропонувати</b><ul class="pl"><li>Моторне масло: генератор може бути без масла' + (pick.some(function (s) { return /2T/.test(s.spec.fuel); }) ? ", для двотактного масло 2T для суміші" : "") + '</li><li>Каністра для пального</li><li>Подовжувач з товстим кабелем</li><li>Рубильник або АВР: монтує електрик</li>' + (!inv ? "" : "") + '<li>Easy Care</li></ul></div><div class="note warn" style="font-size:13px">Генератор працює тільки надворі. Квартирі пропонуємо станцію.</div>';
-      h += '<button class="btn block" id="cp">📋 Скопіювати розрахунок для клієнта</button>';
+      h += '<button class="btn block" id="cp">Скопіювати розрахунок для клієнта</button>';
     }
     rec.innerHTML = h;
     var cp = document.getElementById("cp");
@@ -632,59 +695,91 @@
   }
 
   /* ---------- search ---------- */
+  var SIDX = null;
   function searchIndex() {
+    if (SIDX) return SIDX;
     var idx = [];
+    function add(w, where, text, href, kind) { idx.push({ w: w, where: where, text: strip(text), href: href, kind: kind, n: norm(strip(text)) }); }
     CATS.forEach(function (c) {
+      add(4, "Розділ", c.title + ". " + (c.intro || ""), "#/c/" + c.id, "Розділ");
+      if (c.id === "stations" || c.id === "generators") add(5, c.title, "Калькулятор: підбір під прилади (котел, холодильник, насос, роутер, ПК)", "#/c/" + c.id + "/calc", "Калькулятор");
       c.lessons.forEach(function (l) {
+        add(4, c.title, l.title, "#/c/" + c.id + "/l/" + l.id, "Урок");
         l.blocks.forEach(function (b) {
           if (b.t === "fig" || b.t === "skus") return;
           var txt = b.t === "list" ? b.v.join(" · ") : b.t === "table" ? b.rows.map(function (r) { return r.join(" — "); }).join(" · ") : b.t === "case" ? b.title + ": " + b.v : b.v;
-          idx.push({ where: c.title + " · " + l.title, text: strip(txt), href: "#/c/" + c.id + "/l/" + l.id });
+          add(b.t === "h" ? 3 : 1, c.title + " · " + l.title, txt, "#/c/" + c.id + "/l/" + l.id, "Урок");
         });
       });
-      c.cheats.forEach(function (x) { idx.push({ where: c.title + " · Шпаргалка", text: x.q + ": " + x.a, href: "#/c/" + c.id + "/cheat" }); });
-      c.sku.forEach(function (s) { idx.push({ where: c.title + " · Топ SKU", text: s.name + ". " + s.who + " " + s.args.join(". ") + " " + s.care.join(". "), href: "#/c/" + c.id + "/s/" + s.id }); });
-      c.objections.forEach(function (o) { idx.push({ where: c.title + " · Заперечення", text: "«" + o.o + "» " + o.a.join(" "), href: "#/c/" + c.id + "/obj" }); });
+      c.cheats.forEach(function (x) { add(3, c.title + " · Шпаргалка", x.q + ": " + x.a, "#/c/" + c.id + "/cheat", "Шпаргалка"); });
+      c.sku.forEach(function (s) { add(5, c.title + " · Модель", s.name, "#/c/" + c.id + "/s/" + s.id, "Модель"); add(1, c.title + " · " + s.name, s.who + " " + s.args.join(". ") + " " + s.care.join(". "), "#/c/" + c.id + "/s/" + s.id, "Модель"); });
+      c.objections.forEach(function (o) { add(2, c.title + " · Заперечення", "«" + o.o + "» " + o.a.join(" "), "#/c/" + c.id + "/obj", "Заперечення"); });
+      var G = (JB.GLOSS || {})[c.id] || [];
+      G.forEach(function (g) { add(3, c.title + " · Словник", g[0] + (g[2] ? " (" + g[2].join(", ") + ")" : "") + ": " + g[1], "#/c/" + c.id + "/dict", "Словник"); });
     });
-    return idx;
+    ((JB.GLOSS || {})._common || []).forEach(function (g) { add(3, "Словник", g[0] + (g[2] ? " (" + g[2].join(", ") + ")" : "") + ": " + g[1], "#/c/" + (CATS[0] ? CATS[0].id : "") + "/dict", "Словник"); });
+    return (SIDX = idx);
   }
-  function norm(s) { return s.toLowerCase().replace(/[ʼ'’`]/g, "'"); }
-  function viewSearch(q) {
-    var words = norm(q).split(/\s+/).filter(Boolean);
-    if (!words.length) { shell("Пошук", false, '<div class="search"><input id="sq" placeholder="Що шукаємо? «котел», «гарантія», «DELTA 3»" autocomplete="off"></div><div class="empty">Введи слово і натисни Enter</div>'); var e0 = document.getElementById("sq"); e0.focus(); e0.onkeydown = function (e) { if (e.key === "Enter" && e0.value.trim()) go("#/search/" + encodeURIComponent(e0.value.trim())); }; return; }
+  function norm(s) { return s.toLowerCase().replace(/[ʼ'’`]/g, "'").replace(/ё/g, "е"); }
+  var SYN = { "розстрочка": ["кредит", "частинами"], "розстрочку": ["кредит", "частинами"], "кредит": ["розстрочк", "частинами"], "телик": ["телевізор"], "ноут": ["ноутбук"], "наушники": ["навушники"], "навушники": ["tws"], "павербанк": ["power bank", "павербанк"], "вайфай": ["wi-fi", "wifi"], "блютуз": ["bluetooth"], "сяомі": ["xiaomi"], "ксіомі": ["xiaomi"], "ліфепо": ["lifepo4"], "ліфепо4": ["lifepo4"], "айфон": ["iphone"], "мак": ["mac"], "джбл": ["jbl"], "екофлоу": ["ecoflow"], "делта": ["delta"], "дельта": ["delta"], "повернення": ["поверн"], "котел": ["котл"], "пс5": ["ps5", "playstation"], "плейстейшн": ["playstation", "ps5"], "дрон": ["dji", "дрон"] };
+  var TR = { "а": "a", "б": "b", "в": "v", "г": "h", "ґ": "g", "д": "d", "е": "e", "є": "ie", "ж": "zh", "з": "z", "и": "y", "і": "i", "ї": "i", "й": "i", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch", "ь": "", "ю": "iu", "я": "ia", "'": "" };
+  function translit(w) { return w.split("").map(function (ch) { return TR[ch] != null ? TR[ch] : ch; }).join(""); }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }
+  function wordAlts(w) {
+    var alts = [w.length > 5 && /[а-яіїєґ]/.test(w) ? w.slice(0, w.length - 2) : w];
+    if (SYN[w]) alts = alts.concat(SYN[w]);
+    if (/[а-яіїєґ]/.test(w)) { var t = translit(w); if (t.length > 2) alts.push(t, t.replace(/kh/g, "h").replace(/ie/g, "e")); }
+    return alts.map(function (a) { return new RegExp("(?<![\\p{L}\\p{N}])" + escRe(norm(a)), "u"); });
+  }
+  function runSearch(q) {
+    var words = norm(q).split(/\s+/).filter(Boolean); if (!words.length) return { words: [], hits: [] };
+    var res = words.map(wordAlts), seen = {};
     var hits = searchIndex().map(function (x) {
-      var t = norm(x.text), score = 0;
-      words.forEach(function (w) { var stem = w.length > 5 ? w.slice(0, w.length - 2) : w; if (t.indexOf(stem) >= 0) score++; });
-      return { x: x, s: score };
-    }).filter(function (r) { return r.s === words.length; }).slice(0, 40);
-    var h = '<div class="search"><input id="sq" value="' + esc(q) + '" autocomplete="off"></div><h1>Знайдено: ' + hits.length + "</h1>";
-    if (!hits.length) h += '<div class="empty">Нічого не знайшов. Спробуй інше слово.</div>';
-    hits.forEach(function (r) {
-      var t = esc(r.x.text.length > 260 ? r.x.text.slice(0, 260) + "…" : r.x.text);
-      words.forEach(function (w) { var stem = w.length > 5 ? w.slice(0, w.length - 2) : w; if (stem.length > 1) t = t.replace(new RegExp("(" + stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
-      h += '<div class="hit" onclick="location.hash=\'' + r.x.href + '\'"><small>' + esc(r.x.where) + "</small><div>" + t + "</div></div>";
-    });
-    shell("Пошук", true, h);
-    var sq = document.getElementById("sq");
-    sq.onkeydown = function (e) { if (e.key === "Enter" && sq.value.trim()) go("#/search/" + encodeURIComponent(sq.value.trim())); };
+      for (var i = 0; i < res.length; i++) { if (!res[i].some(function (r) { return r.test(x.n); })) return null; }
+      return { x: x, s: x.w * 10 - Math.min(x.n.length, 400) / 100 };
+    }).filter(Boolean).sort(function (a, b) { return b.s - a.s; }).filter(function (r) { var k = r.x.href + "|" + r.x.text.slice(0, 40); if (seen[k]) return false; seen[k] = 1; return true; });
+    return { words: words, res: res, hits: hits };
+  }
+  function viewSearch(q) {
+    shell("Пошук", true, '<h1>Пошук</h1><div class="search">' + ic("search", 20) + '<input id="sq" type="search" aria-label="Пошук" placeholder="Що шукаємо? «котел», «розстрочка», «DELTA 3»" autocomplete="off" value="' + esc(q || "") + '"></div><div id="sr"></div>');
+    var sq = document.getElementById("sq"), t;
+    function draw() {
+      var v = sq.value.trim(), out = document.getElementById("sr");
+      if (!v) { out.innerHTML = '<div class="empty">Почни вводити: модель, термін, ситуацію клієнта</div>'; return; }
+      var r = runSearch(v), show = r.hits.slice(0, 40);
+      var h = '<p class="sub">' + (r.hits.length ? "Знайдено " + r.hits.length + (r.hits.length > 40 ? ", показано 40 найкращих" : "") : "Нічого не знайшов. Спробуй інше слово або назву моделі") + "</p>";
+      show.forEach(function (it) {
+        var txt = it.x.text.length > 220 ? it.x.text.slice(0, 220) + "…" : it.x.text, tx = esc(txt);
+        r.words.forEach(function (w) { var st = w.length > 5 && /[а-яіїєґ]/.test(w) ? w.slice(0, w.length - 2) : w; if (st.length > 1) tx = tx.replace(new RegExp("(?<![\\p{L}\\p{N}])(" + escRe(st) + ")", "giu"), "<mark>$1</mark>"); });
+        h += '<a class="hit" href="' + it.x.href + '"><small><span class="kind">' + esc(it.x.kind) + "</span> " + esc(it.x.where) + "</small><div>" + tx + "</div></a>";
+      });
+      out.innerHTML = h;
+      try { history.replaceState(null, "", "#/search/" + encodeURIComponent(v)); } catch (e) {}
+    }
+    sq.oninput = function () { clearTimeout(t); t = setTimeout(draw, 150); };
+    sq.onkeydown = function (e) { if (e.key === "Enter") { clearTimeout(t); draw(); sq.blur(); } };
+    draw(); if (!q) sq.focus();
   }
 
   /* ---------- me ---------- */
   function viewMe() {
-    var h = "<h1>👤 " + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub">' + esc(user.role) + "</p>" : "");
-    h += '<div class="card"><b>Моє ім\'я в Академії</b><p class="sub" style="margin:4px 0 8px">Якщо помилився або змінилось прізвище, виправ тут. Результати збережуться.</p>' +
-      '<div class="login" style="min-height:0;background:none;padding:0;display:block"><input id="pf" value="' + esc(user.first) + '" placeholder="Ім\'я"><input id="pl" value="' + esc(user.last) + '" placeholder="Прізвище"></div>' +
-      '<div class="err" id="pe"></div><button class="btn" id="ps">Зберегти</button></div>';
+    var pass = CFG.PASS_PERCENT || 80, done = 0, total = 0;
+    CATS.forEach(function (c) { c.lessons.forEach(function (l) { total++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= pass) done++; }); });
+    var h = '<div class="me-head"><div class="avatar">' + esc(initials(user)) + "</div><div><h1>" + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub" style="margin:4px 0 0">' + esc(user.role) + "</p>" : "") + "</div></div>";
+    h += '<div class="stats"><div><b>' + done + "</b>уроків з " + total + '</div><div><b>' + CATS.filter(examPassed).length + "</b>іспитів з " + CATS.length + '</div><div><b>' + streak() + "</b>днів поспіль</div></div>";
+    h += '<h2>Прогрес за розділами</h2><div style="border-top:1px solid var(--line)">';
     CATS.forEach(function (c) {
-      h += '<div class="card"><b>' + c.icon + " " + esc(c.title) + " · " + catProgress(c) + "%</b>";
-      c.lessons.concat([{ id: "exam", title: "Іспит" }]).forEach(function (l) {
-        var r = results[bestKey(c.id, l.id)];
-        h += '<div class="calc-row"><span style="flex:1">' + esc(l.title) + "</span>" + (r == null ? '<span class="badge">не пройдено</span>' : '<span class="badge' + (r >= (CFG.PASS_PERCENT || 80) ? " ok" : "") + '">' + r + "%</span>") + "</div>";
-      });
-      h += "</div>";
+      var p = catProgress(c), ex = results[bestKey(c.id, "exam")];
+      h += '<details class="sect"><summary><span class="ic">' + cic(c.id, 20) + '</span><span class="t"><b>' + esc(c.title) + "</b><span>" + (p ? "Пройдено " + p + "%" : "Не розпочато") + (ex != null ? " · іспит " + ex + "%" : "") + '</span></span><span class="chev">' + ic("next", 16) + '</span></summary><div class="in">';
+      c.lessons.forEach(function (l) { var r = results[bestKey(c.id, l.id)]; h += '<div class="mini"><span>' + esc(noEmoji(l.title)) + "</span>" + (r == null ? '<span class="badge">—</span>' : '<span class="badge' + (r >= pass ? " ok" : "") + '">' + r + "%</span>") + "</div>"; });
+      h += "</div></details>";
     });
-    h += '<div class="btns"><button class="btn ghost" id="lo">Вийти</button></div>';
-    shell("Профіль", true, h);
+    h += "</div>";
+    h += '<h2>Налаштування</h2><details class="sect"><summary><span class="ic">' + ic("user", 20) + '</span><span class="t"><b>Змінити ім\'я</b><span>Якщо помилився або змінилось прізвище</span></span></summary><div class="in" style="padding-left:4px">' +
+      '<div class="login" style="min-height:0;padding:0;display:block"><input id="pf" value="' + esc(user.first) + '" placeholder="Ім\'я" aria-label="Ім\'я"><input id="pl" value="' + esc(user.last) + '" placeholder="Прізвище" aria-label="Прізвище"></div>' +
+      '<div class="err" id="pe"></div><button class="btn" id="ps">Зберегти</button></div></details>';
+    h += '<div class="btns"><button class="btn ghost" id="lo">' + ic("logout", 18) + "Вийти</button></div>";
+    shell("Мій прогрес", true, h);
     document.getElementById("ps").onclick = function () {
       var f = document.getElementById("pf").value.trim(), l = document.getElementById("pl").value.trim(), pe = document.getElementById("pe");
       if (!f || !l) { pe.textContent = "Ім'я і прізвище не можуть бути порожніми"; return; }
@@ -694,7 +789,10 @@
         user.first = f; user.last = l; save(LS_USER, user); toast("Збережено"); viewMe();
       }).catch(function () { pe.textContent = "Немає зв'язку"; b.disabled = false; b.textContent = "Зберегти"; });
     };
-    document.getElementById("lo").onclick = function () { localStorage.removeItem(LS_USER); localStorage.removeItem(LS_RES); user = null; results = {}; go("#/"); route(); };
+    document.getElementById("lo").onclick = function () {
+      if (!confirm(CFG.API_URL ? "Вийти з Академії на цьому пристрої?" : "Вийти? У демо-режимі результати на цьому пристрої буде стерто.")) return;
+      localStorage.removeItem(LS_USER); localStorage.removeItem(LS_RES); user = null; results = {}; go("#/"); route();
+    };
   }
 
   /* ---------- router ---------- */
@@ -707,7 +805,7 @@
       var c = cat(p[1]); if (!c) return viewHome();
       switch (p[2]) {
         case "l": return viewLesson(c, p[3]);
-        case "q": var l = c.lessons.filter(function (x) { return x.id === p[3]; })[0]; return l ? runQuiz(c, l.id, "Тест: " + l.title, l.quiz) : viewLearn(c);
+        case "q": var l = c.lessons.filter(function (x) { return x.id === p[3]; })[0]; return l ? runQuiz(c, l.id, "Тест: " + l.title.replace(/^\d+\.\s*/, ""), l.quiz) : viewLearn(c);
         case "sku": return viewSku(c);
         case "s": return viewSkuOne(c, p[3]);
         case "calc": return viewCalc(c);

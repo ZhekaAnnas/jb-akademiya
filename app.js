@@ -87,7 +87,7 @@
   }
   var NAV = 0;
   window.addEventListener("hashchange", function () { NAV++; });
-  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; return "#/"; }
+  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; return "#/"; }
   function topnav() {
     var h = location.hash || "#/", s = h.indexOf("#/search") === 0, m = h.indexOf("#/me") === 0;
     return '<nav class="topnav"><a class="' + (!s && !m ? "on" : "") + '" href="#/">Головна</a><a class="' + (s ? "on" : "") + '" href="#/search/">' + ic("search", 16) + 'Пошук</a><a class="' + (m ? "on" : "") + '" href="#/me">Мій прогрес</a></nav>';
@@ -186,6 +186,39 @@
     ["Фото, відео, дрони", ["photo", "action", "drones"]],
     ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
   ];
+  var SPACES = [
+    { id: "learn", title: "Навчання продажу", sub: "Стандарти, навички продажу і всі товарні категорії", icon: "book",
+      groups: GROUPS.filter(function (g) { return g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
+    { id: "service", title: "Сервіс", sub: "Робота сервіс-менеджера: приймання, перевірка товару, конфлікти", icon: "wrench",
+      groups: [["Посада", ["sm"], [["reg", "Регламент сервісу"]]]] },
+    { id: "sklad", title: "Склад", sub: "Процеси складу, хто що робить, шпаргалки і нагадування", icon: "box",
+      groups: [["Процеси", ["sklad"], [["reg", "Регламенти складу"]]]] },
+    { id: "docs", title: "Документи", sub: "Закони, регламенти, положення і договори", icon: "doc",
+      groups: [["Закони", ["zpp"]], ["Внутрішні документи", [], [["reg", "Регламенти"], ["docs", "Положення і договори"]]]] }
+  ];
+  var SOON_SPACES = [{ title: "Звіти і цілі", sub: "Плани, прогрес і показники магазину", icon: "chart" }];
+  function spaceOf(id) { for (var i = 0; i < SPACES.length; i++) { if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
+  function spaceCats(s) { var r = []; s.groups.forEach(function (g) { g[1].forEach(function (id) { var c = cat(id); if (c) r.push(c); }); }); return r; }
+  function groupsHtml(groups) {
+    var h = "";
+    groups.forEach(function (g) {
+      var cs = g[1].map(cat).filter(Boolean), soon = g[2] || [];
+      if (!cs.length && !soon.length) return;
+      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + soon.map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
+    });
+    return h;
+  }
+  function viewSpace(id) {
+    var s = SPACES.filter(function (x) { return x.id === id; })[0]; if (!s) return viewHome();
+    var h = '<div class="hello"><p class="eyebrow">Розділ</p><h1>' + esc(s.title) + '</h1><p class="sub">' + esc(s.sub) + "</p></div>" + groupsHtml(s.groups);
+    if (id === "learn") {
+      var used = {}; s.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); });
+      SPACES.forEach(function (o) { o.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); }); });
+      var rest = CATS.filter(function (c) { return !used[c.id]; });
+      if (rest.length) h += groupsHtml([["Інше", rest.map(function (c) { return c.id; })]]);
+    }
+    shell(s.title, true, h);
+  }
   function examPassed(c) { var r = results[bestKey(c.id, "exam")]; return r != null && r >= (CFG.PASS_PERCENT || 80); }
   function tile(c) {
     var p = catProgress(c);
@@ -198,6 +231,15 @@
     var done = 0, total = 0; CATS.forEach(function (c) { c.lessons.forEach(function (l) { total++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= (CFG.PASS_PERCENT || 80)) done++; }); });
     if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(ll.title) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
     h += '<div class="stats"><div><b>' + done + "</b>уроків складено з " + total + '</div><div><b>' + streak() + "</b>днів поспіль</div><div><b>" + CATS.filter(examPassed).length + "</b>іспитів складено</div></div>";
+    h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
+    SPACES.forEach(function (s) {
+      var cs = spaceCats(s), tot = 0, dn = 0;
+      cs.forEach(function (c) { c.lessons.forEach(function (l) { tot++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= (CFG.PASS_PERCENT || 80)) dn++; }); });
+      var p = tot ? Math.round(dn / tot * 100) : 0;
+      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + cs.length + " " + (cs.length % 10 === 1 && cs.length % 100 !== 11 ? "тема" : [2, 3, 4].indexOf(cs.length % 10) >= 0 && [12, 13, 14].indexOf(cs.length % 100) < 0 ? "теми" : "тем") + " · " + tot + " уроків" + (p ? " · " + p + "%" : "") + '</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
+    });
+    SOON_SPACES.forEach(function (s) { h += '<div class="space soon"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + "</span><small>Скоро</small></span></div>"; });
+    h += "</div></div>";
     var path = ["basics", "sales", "phones", "stations"].map(cat).filter(Boolean), curSet = false;
     h += '<div class="group"><h2>Твій шлях новачка</h2><p class="sub">Спочатку стандарти і навички продажу, далі головні категорії магазину.</p><div class="path">';
     path.forEach(function (c, i) {
@@ -206,14 +248,6 @@
       h += '<a class="step' + cls + '" href="#/c/' + c.id + '"><span class="n">' + (ok ? ic("check", 16) : i + 1) + "</span><b>" + esc(c.title) + "</b><span>" + (ok ? "Готово" : (["День 1", "День 1–2", "Тиждень 1", "Тиждень 1"][i] || "") + " · " + uroky(c.lessons.length)) + "</span></a>";
     });
     h += "</div></div>";
-    var used = {};
-    GROUPS.forEach(function (g) {
-      var cs = g[1].map(cat).filter(Boolean); if (!cs.length) return;
-      cs.forEach(function (c) { used[c.id] = 1; });
-      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + (g[2] || []).map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
-    });
-    var rest = CATS.filter(function (c) { return !used[c.id]; });
-    if (rest.length) h += '<div class="group"><h2>Інше</h2><div class="grid">' + rest.map(tile).join("") + "</div></div>";
     shell("", false, h);
     var sq = document.getElementById("sq");
     sq.onkeydown = function (e) { if (e.key === "Enter" && sq.value.trim()) go("#/search/" + encodeURIComponent(sq.value.trim())); };
@@ -230,7 +264,8 @@
   }
 
   function viewLearn(c) {
-    var h = tabs(c, "learn") + "<h1>" + esc(c.title) + '</h1>' + (c.draft ? '<p><span class="draft">Чернетка · в розробці</span></p>' : "") + '<p class="sub">' + esc(c.intro) + "</p>";
+    var sp = spaceOf(c.id);
+    var h = tabs(c, "learn") + '<p class="eyebrow" style="margin-top:24px"><a href="#/s/' + sp.id + '" style="color:inherit">' + esc(sp.title) + "</a></p><h1 style=\"margin-top:0\">" + esc(c.title) + '</h1>' + (c.draft ? '<p><span class="draft">Чернетка · в розробці</span></p>' : "") + '<p class="sub">' + esc(c.intro) + "</p>";
     h += '<div class="list">';
     c.lessons.forEach(function (l) {
       var r = results[bestKey(c.id, l.id)];
@@ -804,6 +839,7 @@
     var p = (location.hash || "#/").slice(2).split("/");
     if (p[0] === "search") return viewSearch(decodeURIComponent(p.slice(1).join("/")).trim());
     if (p[0] === "me") return viewMe();
+    if (p[0] === "s") return viewSpace(p[1]);
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c) return viewHome();
       switch (p[2]) {

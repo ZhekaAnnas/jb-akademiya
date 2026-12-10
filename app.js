@@ -3,6 +3,18 @@
   var CFG = window.JB_CONFIG || {};
   var CATS = JB.categories;
   CATS.forEach(function (c) {
+    var n = (JB.NEEDS || {})[c.id]; if (!n) return;
+    c.lessons.unshift({ id: c.id + "-needs", title: "0. Виявлення потреб: питання, явні й приховані потреби", minutes: 5, blocks: [
+      { t: "p", v: "Явна потреба це те, що клієнт каже вголос. Прихована: те, що для нього насправді важливо, але він про це не говорить (спокій, статус, економія часу, безпека). Продаємо під обидві: явна визначає модель, прихована дає аргументи і допродаж." },
+      { t: "fig", fig: "bs_iceberg" },
+      { t: "h", v: "Як почати" }, { t: "template", v: n.start },
+      { t: "h", v: "Питання і що вони дають" }, { t: "table", head: ["Питання", "Що дізнаємось"], rows: n.q },
+      { t: "h", v: "Явні потреби (клієнт каже)" }, { t: "list", v: n.ex },
+      { t: "h", v: "Приховані потреби і що запропонувати" }, { t: "table", head: ["Прихована потреба", "Що пропонуємо"], rows: n.hid },
+      { t: "tip", v: "Після відповідей підсумуй: «Тобто вам важливо … і …, правильно?» Клієнт чує, що його зрозуміли, і далі легше презентувати." }
+    ], quiz: n.quiz });
+  });
+  CATS.forEach(function (c) {
     c.lessons.forEach(function (l) {
       var v = (JB.VIS || {})[l.id]; if (!v) return;
       var out = [];
@@ -161,7 +173,7 @@
   /* ---------- category ---------- */
   var TABS = [["learn", "📚 Навчання"], ["sku", "🏆 Топ SKU"], ["calc", "🧮 Калькулятор"], ["cheat", "⚡ Шпаргалка"], ["obj", "💬 Заперечення"], ["exam", "🎯 Іспит"]];
   function tabs(c, on) {
-    return '<div class="tabs">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations") && (t[0] !== "sku" || (c.sku && c.sku.length)); }).map(function (t) {
+    return '<div class="tabs">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators") && (t[0] !== "sku" || (c.sku && c.sku.length)); }).map(function (t) {
       return '<button class="tab' + (t[0] === on ? " on" : "") + '" onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
     }).join("") + "</div>";
   }
@@ -347,19 +359,30 @@
     ["⛺ Дача і похід", { phone: 2, led: 2, carfridge: 1, projector: 1 }, 24]
   ];
   var EFF = 0.85, RESERVE = 1, POWER_RESERVE = 1.15;
-  var calc = load("jb_calc2", { q: {}, w: {}, h: {}, hours: 4, custom: [], search: "" });
+  var GPRESETS = [
+    ["🔥 Котел і базове", { boiler: 1, circ: 1, fridge: 1, router: 1, led: 3 }, 8],
+    ["🏡 Приватний будинок", { boiler: 1, circ: 1, fridge: 1, pump: 1, router: 1, led: 4, tv: 1, kettle: 1 }, 12],
+    ["💻 Робота з дому", { router: 1, onu: 1, pc: 1, led: 2, fridge: 1, kettle: 1 }, 8],
+    ["🏪 Магазин / кав'ярня", { coffee: 1, fridge: 2, pc: 1, router: 1, led: 6 }, 10],
+    ["🔨 Дача і будова", { tool: 1, pump: 1, led: 2, kettle: 1 }, 6]
+  ];
+  var SENS = { boiler: 1, circ: 1, pc: 1, gpc: 1, laptop: 1, glaptop: 1, tv: 1, router: 1, onu: 1, starlink: 1, cpap: 1, projector: 1 };
+  var CKEY = "jb_calc2", GEN = false;
+  var calc = load(CKEY, { q: {}, w: {}, h: {}, hours: 4, custom: [], search: "" });
+  function useCalc(c) { var g = c.id === "generators"; if (g === GEN && calc) return; GEN = g; CKEY = g ? "jb_calcg" : "jb_calc2"; calc = load(CKEY, { q: {}, w: {}, h: {}, hours: g ? 8 : 4, custom: [], search: "" }); }
   function allAppl() { return APPL.concat(calc.custom.map(function (c) { return [c.id, c.name, c.w, "Свої прилади", c.h, 1, 1, c.w >= 1000, false]; })); }
   function aW(a) { return calc.w[a[0]] || a[2]; }
   function aH(a) { var H = calc.hours; var h = calc.h[a[0]] != null ? calc.h[a[0]] : (a[4] == null ? H : a[4]); return Math.min(h, H); }
 
   function calcNumbers() {
-    var energy = 0, run = 0, heavyMax = 0, peakExtra = 0, items = [];
+    var energy = 0, run = 0, heavyMax = 0, peakExtra = 0, heavyStart = 0, lightExtra = 0, items = [];
     allAppl().forEach(function (a) {
       var q = calc.q[a[0]] || 0; if (!q) return;
       var w = aW(a), h = aH(a);
       energy += w * q * h * a[5];
       if (a[7]) heavyMax = Math.max(heavyMax, w); else run += w * q;
       peakExtra = Math.max(peakExtra, w * (a[6] - 1));
+      if (a[7]) heavyStart = Math.max(heavyStart, w * a[6]); else lightExtra = Math.max(lightExtra, w * (a[6] - 1));
       items.push({ a: a, q: q, w: w, h: h });
     });
     var simult = run + heavyMax;
@@ -367,21 +390,25 @@
       items: items, simult: simult,
       needP: Math.ceil(simult * POWER_RESERVE / 50) * 50,
       needPeak: Math.round(simult + peakExtra),
+      peakGen: Math.round(run + Math.max(heavyMax, heavyStart) + lightExtra),
       avgW: energy / calc.hours,
       needWh: Math.ceil(energy / EFF * RESERVE / 10) * 10
     };
   }
 
   function viewCalc(c) {
-    var h = tabs(c, "calc") + '<h1>Калькулятор станції</h1><p class="sub">Відміть прилади клієнта і скільки годин немає світла. Одразу покажемо наші станції, які впораються.</p>';
-    h += '<div class="card"><h3 style="margin-top:0">1. Для чого станція</h3><div class="chips">' + PRESETS.map(function (p, i) { return '<button class="chip" data-pre="' + i + '">' + p[0] + "</button>"; }).join("") + '</div><p class="sub" style="font-size:13px;margin:0">Швидкий старт: далі все можна змінити.</p></div>';
+    useCalc(c);
+    var PR = GEN ? GPRESETS : PRESETS;
+    var h = tabs(c, "calc") + (GEN ? '<h1>Калькулятор генератора</h1><p class="sub">Відміть прилади клієнта і скільки годин немає світла. Покажемо потрібну потужність, тип генератора, орієнтовну витрату пального і наші моделі.</p>' : '<h1>Калькулятор станції</h1><p class="sub">Відміть прилади клієнта і скільки годин немає світла. Одразу покажемо наші станції, які впораються.</p>');
+    h += '<div class="card"><h3 style="margin-top:0">1. ' + (GEN ? "Для чого генератор" : "Для чого станція") + '</h3><div class="chips">' + PR.map(function (p, i) { return '<button class="chip" data-pre="' + i + '">' + p[0] + "</button>"; }).join("") + '</div><p class="sub" style="font-size:13px;margin:0">Швидкий старт: далі все можна змінити.</p></div>';
     h += '<div class="card"><h3 style="margin-top:0">2. Скільки триває відключення: <span id="hv" style="color:var(--red)">' + calc.hours + ' год</span></h3><input type="range" id="hr" min="1" max="48" value="' + calc.hours + '" style="width:100%;accent-color:var(--red)"><div class="chips">' + [2, 4, 8, 12, 24, 48].map(function (x) { return '<button class="chip' + (calc.hours === x ? " on" : "") + '" data-hrs="' + x + '">' + x + " год</button>"; }).join("") + "</div></div>";
     h += '<div class="card"><h3 style="margin-top:0">3. Що буде працювати</h3><div class="search" style="margin:0 0 10px"><input id="as" placeholder="Пошук приладу" value="' + esc(calc.search) + '"></div><div id="al"></div>' +
       '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><b style="font-size:14px">Немає приладу? Додай свій</b><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="cn" placeholder="Назва" style="flex:2;min-width:120px;padding:10px;border:1px solid var(--line);border-radius:10px"><input id="cw" type="number" placeholder="Вт" style="width:80px;padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn" id="ca" style="padding:10px 14px">Додати</button></div></div></div>';
     h += '<div id="set"></div><div id="cres"></div><div id="crec"></div>';
-    h += '<div class="note ex" style="font-size:13px"><b>Як рахуємо.</b> Ємність: потужність × години × кількість, ділимо на ККД 0,85. Холодильник і автохолодильник працюють циклами (≈50% часу). Чайник, мікрохвильовка, фен, насос вмикаються по черзі, тому в потужності враховуємо лише найпотужніший з них. Потужність станції беремо з запасом 15%. Пуск холодильника ≈3×, насоса ≈3×. Розрахунок орієнтовний: точні цифри на табличці приладу.</div>';
+    if (GEN) h += '<div class="note ex" style="font-size:13px"><b>Як рахуємо.</b> Номінальна потужність = одночасне навантаження ÷ 0,8 (генератор не має довго працювати понад 80%). Чайник, мікрохвильовка, насос, інструмент вмикаються по черзі: враховуємо найпотужніший. Максимальна потужність має перекрити пуск (холодильник і насос ≈3×). Котел, ПК, ТВ, роутер → потрібен інверторний генератор. Трифазний на однофазних приладах дає на фазу ≈⅓ потужності. Пальне: ≈0,45 л бензину на 1 кВт·год плюс холостий хід; розрахунок орієнтовний.</div>';
+    else h += '<div class="note ex" style="font-size:13px"><b>Як рахуємо.</b> Ємність: потужність × години × кількість, ділимо на ККД 0,85. Холодильник і автохолодильник працюють циклами (≈50% часу). Чайник, мікрохвильовка, фен, насос вмикаються по черзі, тому в потужності враховуємо лише найпотужніший з них. Потужність станції беремо з запасом 15%. Пуск холодильника ≈3×, насоса ≈3×. Розрахунок орієнтовний: точні цифри на табличці приладу.</div>';
     shell("Калькулятор", true, h);
-    $app.querySelectorAll("[data-pre]").forEach(function (b) { b.onclick = function () { var p = PRESETS[+b.getAttribute("data-pre")]; calc.q = JSON.parse(JSON.stringify(p[1])); calc.hours = p[2]; calc.h = {}; save("jb_calc2", calc); viewCalc(c); toast(p[0].replace(/^\S+\s/, "") + ": прилади відмічено"); }; });
+    $app.querySelectorAll("[data-pre]").forEach(function (b) { b.onclick = function () { var p = (GEN ? GPRESETS : PRESETS)[+b.getAttribute("data-pre")]; calc.q = JSON.parse(JSON.stringify(p[1])); calc.hours = p[2]; calc.h = {}; save(CKEY, calc); viewCalc(c); toast(p[0].replace(/^\S+\s/, "") + ": прилади відмічено"); }; });
     var hr = document.getElementById("hr");
     hr.oninput = function () { calc.hours = +hr.value; document.getElementById("hv").textContent = calc.hours + " год"; $app.querySelectorAll("[data-hrs]").forEach(function (x) { x.classList.toggle("on", +x.getAttribute("data-hrs") === calc.hours); }); renderSet(c); recalc(c); };
     $app.querySelectorAll("[data-hrs]").forEach(function (b) { b.onclick = function () { calc.hours = +b.getAttribute("data-hrs"); hr.value = calc.hours; hr.oninput(); }; });
@@ -389,7 +416,7 @@
     document.getElementById("ca").onclick = function () {
       var n = document.getElementById("cn").value.trim(), w = +document.getElementById("cw").value;
       if (!n || !w) { toast("Введи назву і потужність"); return; }
-      var id = "c" + Date.now(); calc.custom.push({ id: id, name: n, w: w, h: null }); calc.q[id] = 1; save("jb_calc2", calc); viewCalc(c);
+      var id = "c" + Date.now(); calc.custom.push({ id: id, name: n, w: w, h: null }); calc.q[id] = 1; save(CKEY, calc); viewCalc(c);
     };
     renderAppl(c); renderSet(c); recalc(c);
   }
@@ -412,7 +439,7 @@
     $app.querySelectorAll("[data-p]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-p"); calc.q[id] = Math.min(20, (calc.q[id] || 0) + 1); upd(c); }; });
     $app.querySelectorAll("[data-m]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-m"); calc.q[id] = Math.max(0, (calc.q[id] || 0) - 1); upd(c); }; });
   }
-  function upd(c) { save("jb_calc2", calc); renderAppl(c); renderSet(c); recalc(c); }
+  function upd(c) { save(CKEY, calc); renderAppl(c); renderSet(c); recalc(c); }
 
   function renderSet(c) {
     var n = calcNumbers(), el = document.getElementById("set");
@@ -422,12 +449,13 @@
       h += '<div class="calc-row"><label><span>' + esc(it.a[1]) + (it.q > 1 ? " × " + it.q : "") + (it.a[5] < 1 ? ' <small>циклами</small>' : "") + (it.a[7] ? ' <small>по черзі</small>' : "") + '</span></label><input type="number" min="1" data-sw="' + it.a[0] + '" value="' + it.w + '"><small>Вт</small><input type="number" min="0.1" step="0.5" max="48" style="width:56px" data-sh="' + it.a[0] + '" value="' + (Math.round(it.h * 10) / 10) + '"><small>год</small></div>';
     });
     el.innerHTML = h + "</div>";
-    el.querySelectorAll("[data-sw]").forEach(function (i) { i.onchange = function () { calc.w[i.getAttribute("data-sw")] = Math.max(1, +i.value || 1); save("jb_calc2", calc); renderAppl(c); recalc(c); }; });
-    el.querySelectorAll("[data-sh]").forEach(function (i) { i.onchange = function () { calc.h[i.getAttribute("data-sh")] = Math.max(0.1, +i.value || 0.1); save("jb_calc2", calc); recalc(c); }; });
+    el.querySelectorAll("[data-sw]").forEach(function (i) { i.onchange = function () { calc.w[i.getAttribute("data-sw")] = Math.max(1, +i.value || 1); save(CKEY, calc); renderAppl(c); recalc(c); }; });
+    el.querySelectorAll("[data-sh]").forEach(function (i) { i.onchange = function () { calc.h[i.getAttribute("data-sh")] = Math.max(0.1, +i.value || 0.1); save(CKEY, calc); recalc(c); }; });
   }
 
   function recalc(c) {
-    save("jb_calc2", calc);
+    if (GEN) return recalcGen(c);
+    save(CKEY, calc);
     var n = calcNumbers(), res = document.getElementById("cres"), rec = document.getElementById("crec");
     var bar = document.getElementById("cbar");
     if (!bar) { bar = document.createElement("div"); bar.id = "cbar"; bar.className = "cbar"; document.getElementById("app").appendChild(bar); }
@@ -464,6 +492,53 @@
         "\n\nРаджу додати Easy Care: якщо ремонт триває понад 10 днів, отримуєте заміну.";
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Скопійовано, встав у чат клієнту"); }).catch(function () { toast("Не вдалось скопіювати"); });
     };
+  }
+  function genFuel(s, n) {
+    var kwh = n.avgW * calc.hours / 1000, idle = s.spec.inv ? 0.12 + 0.02 * s.spec.nom : 0.25 + 0.06 * s.spec.nom;
+    var k = /Дизель/.test(s.spec.fuel) ? 0.3 : 0.45;
+    return kwh * k + idle * calc.hours;
+  }
+  function genNom(s) { return s.spec.ph === 3 ? s.spec.nom / 3 : s.spec.nom; }
+  function recalcGen(c) {
+    save(CKEY, calc);
+    var n = calcNumbers(), res = document.getElementById("cres"), rec = document.getElementById("crec");
+    var bar = document.getElementById("cbar");
+    if (!bar) { bar = document.createElement("div"); bar.id = "cbar"; bar.className = "cbar"; document.getElementById("app").appendChild(bar); }
+    if (!n.items.length) { bar.style.display = "none"; res.innerHTML = '<div class="res">Обери сценарій або відміть прилади 👆</div>'; rec.innerHTML = ""; return; }
+    var nom = Math.ceil(n.simult / 0.8 / 100) * 100, mx = n.peakGen;
+    var inv = n.items.some(function (it) { return SENS[it.a[0]]; });
+    bar.style.display = "flex";
+    bar.innerHTML = '<div><b>від ' + (nom / 1000).toFixed(1).replace(".", ",") + ' кВт · ' + (inv ? "інверторний" : "будь-який тип") + '</b><span>' + n.items.length + ' прил. · ' + calc.hours + ' год</span></div><button class="btn" style="padding:10px 16px">Моделі ↓</button>';
+    bar.querySelector("button").onclick = function () { document.getElementById("cres").scrollIntoView({ behavior: "smooth" }); };
+    res.innerHTML = '<div class="res"><div style="text-align:center;font-size:13px;opacity:.75">Клієнту потрібен генератор</div><div class="grid3" style="margin-top:8px"><div><span>Номінальна від</span><div class="big">' + (nom / 1000).toFixed(1).replace(".", ",") + ' кВт</div></div><div><span>Максимальна від</span><div class="big">' + (mx / 1000).toFixed(1).replace(".", ",") + ' кВт</div></div><div><span>Тип</span><div class="big" style="font-size:18px">' + (inv ? "Інверторний" : "Будь-який") + '</div></div></div><div style="font-size:12px;opacity:.7;text-align:center;margin-top:8px">Одночасно ≈ ' + fmt(n.simult) + " Вт, у середньому ≈ " + fmt(n.avgW) + " Вт</div></div>" +
+      (inv ? '<div class="note tip" style="font-size:13px">Є котел, ПК, ТВ або роутер: потрібна чиста синусоїда. Класичний генератор тільки через стабілізатор або ДБЖ.</div>' : "");
+    var fit = c.sku.filter(function (s) { return s.spec && genNom(s) * 1000 >= nom && s.spec.max * 1000 >= mx && (!inv || s.spec.inv); }).sort(function (a, b) { return genNom(a) - genNom(b) || (a.spec.kg || 99) - (b.spec.kg || 99); });
+    var h = "<h2>Наші генератори для клієнта</h2>", pick = [];
+    if (!fit.length) h += '<div class="note warn">Жоден генератор з асортименту не потягне це одночасно' + (inv ? " в інверторному виконанні" : "") + '. Порадь вмикати потужні прилади по черзі, два інверторні паралельно або дивись потужніші моделі на сайті.</div>';
+    else {
+      var tight = fit[0], spare = fit.filter(function (s) { return genNom(s) >= genNom(tight) * 1.3; })[0];
+      pick = [tight].concat(spare ? [spare] : []);
+      h += '<p class="sub">Пальне за відключення ' + calc.hours + ' год, орієнтовно.</p>' + genRows(c, [tight], n, "Впритул") + (spare ? genRows(c, [spare], n, "З запасом") : "");
+      var others = fit.filter(function (s) { return pick.indexOf(s) < 0; }).slice(0, 4);
+      if (others.length) h += "<h3>Також підходять</h3>" + genRows(c, others, n);
+      h += '<div class="card"><b>Не забудь запропонувати</b><ul class="pl"><li>Моторне масло: генератор може бути без масла' + (pick.some(function (s) { return /2T/.test(s.spec.fuel); }) ? ", для двотактного масло 2T для суміші" : "") + '</li><li>Каністра для пального</li><li>Подовжувач з товстим кабелем</li><li>Рубильник або АВР: монтує електрик</li>' + (!inv ? "" : "") + '<li>Easy Care</li></ul></div><div class="note warn" style="font-size:13px">Генератор працює тільки надворі. Квартирі пропонуємо станцію.</div>';
+      h += '<button class="btn block" id="cp">📋 Скопіювати розрахунок для клієнта</button>';
+    }
+    rec.innerHTML = h;
+    var cp = document.getElementById("cp");
+    if (cp) cp.onclick = function () {
+      var t = "Розрахунок генератора\nПрилади: " + n.items.map(function (it) { return it.a[1] + (it.q > 1 ? " ×" + it.q : ""); }).join(", ") +
+        "\nПотрібно: номінальна потужність від " + (nom / 1000).toFixed(1) + " кВт, максимальна від " + (mx / 1000).toFixed(1) + " кВт" + (inv ? ", інверторний (чиста синусоїда)" : "") + "\n\n" +
+        pick.map(function (s, i) { return (i === 0 ? "Варіант 1: " : "Варіант 2 (з запасом): ") + s.name + ", " + s.spec.nom + "/" + s.spec.max + " кВт, " + s.spec.fuel.toLowerCase() + ", ≈ " + genFuel(s, n).toFixed(1) + " л пального за " + calc.hours + " год\n" + s.url; }).join("\n\n") +
+        "\n\nВажливо: генератор працює тільки надворі; перед першим запуском залийте моторне масло; до будинку підключає електрик через рубильник або АВР.";
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Скопійовано, встав у чат клієнту"); }).catch(function () { toast("Не вдалось скопіювати"); });
+    };
+  }
+  function genRows(c, list, n, label) {
+    return (label ? '<div style="font-size:13px;font-weight:700;color:var(--red);margin:10px 0 -4px">' + label + "</div>" : "") + '<div class="list">' + list.map(function (s) {
+      var d = String(s.spec.nom).replace(".", ",") + "/" + String(s.spec.max).replace(".", ",") + " кВт · " + (s.spec.inv ? "інверторний" : "класичний") + " · " + s.spec.fuel + (s.spec.ph === 3 ? " · 3 фази" : "") + " · " + s.spec.db + " дБ" + (s.spec.kg ? " · " + String(s.spec.kg).replace(".", ",") + " кг" : "");
+      return '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><b>' + esc(s.name) + "</b><span>" + d + '</span></span><span class="badge red">≈ ' + genFuel(s, n).toFixed(1).replace(".", ",") + " л</span></button>";
+    }).join("") + "</div>";
   }
   function hrsTxt(h) { return h >= 10 ? fmt(h) + " год" : h.toFixed(1).replace(".", ",") + " год"; }
   function skuRows(c, list, n, label) {

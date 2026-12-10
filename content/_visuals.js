@@ -57,4 +57,7 @@ JB.VIS = {
   "pp-map": [[1, { t: "fig", fig: "pp_map" }], [2, { t: "fig", fig: "pp_bottleneck" }]],
   "pp-gpu": [[1, { t: "skus", cap: "Відеокарти з асортименту", ids: [["rtx5060-msi", "Full HD"], ["rtx5070-msi", "QHD"], ["rx9070xt-asus", "QHD max / 4K"], ["rtx5080-inno3d", "4K ультра"]] }]],
   "pc-select": [[6, { t: "skus", cap: "З асортименту", ids: [["mac-mini-m4", "Офіс і дім"], ["imac-m4", "Все в одному"], ["steam-machine", "Ігри на ТВ"]] }]],
+  "sp-protect": [[2, { t: "fig", fig: "sp_ip" }]],
+  "sp-types": [[1, { t: "skus", cap: "Від кишенькової до вечірньої", ids: [["jbl-go4", "Мініатюрна"], ["jbl-flip7", "Портативна"], ["jbl-partybox-330", "Вечірня"], ["marshall-stanmore4", "Домашня"]] }]],
+  "sp-cases": [[1, { t: "skus", cap: "Герої сценаріїв", ids: [["jbl-clip5", "Велосипед, душ"], ["jbl-charge6", "Похід, павербанк"], ["jbl-partybox-encore2", "Караоке"]] }]],
 };

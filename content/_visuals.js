@@ -46,5 +46,15 @@ JB.VIS = {
   "bs-hall": [[0, { t: "fig", fig: "bs_hall" }]],
   "bs-clean": [[0, { t: "fig", fig: "bs_clean" }]],
   "bs-dress": [[1, { t: "fig", fig: "bs_dress" }]],
-  "bs-services": [[1, { t: "fig", fig: "bs_services" }]]
+  "bs-services": [[1, { t: "fig", fig: "bs_services" }]],
+  "mn-panels": [[1, { t: "fig", fig: "mn_panels" }]],
+  "mn-hz": [[1, { t: "fig", fig: "mn_hz" }]],
+  "mn-color": [[2, { t: "fig", fig: "mn_bits" }]],
+  "mn-basics": [[4, { t: "skus", cap: "Приклади з асортименту", ids: [["asus-vg249q3r", "24\" FHD 180 Гц"], ["aoc-q27b35s3", "27\" для офісу"], ["philips-27e1n1800a", "27\" 4K"]] }]],
+  "mn-select": [[7, { t: "skus", cap: "OLED з асортименту", ids: [["gigabyte-go27q24a", "QHD 240 Гц"], ["asus-xg27acdng", "360 Гц"], ["samsung-g80sd", "4K 240 Гц"]] }]],
+  "tv-tech": [[2, { t: "fig", fig: "tv_backlight" }]],
+  "tv-select": [[6, { t: "skus", cap: "Від бюджету до преміуму", ids: [["blaupunkt-32qbg6000", "32\" кухня"], ["tcl-55c6k", "Mini LED"], ["lg-oled55b65", "OLED"], ["samsung-qe65qn80h", "Neo QLED"]] }]],
+  "pp-map": [[1, { t: "fig", fig: "pp_map" }], [2, { t: "fig", fig: "pp_bottleneck" }]],
+  "pp-gpu": [[1, { t: "skus", cap: "Відеокарти з асортименту", ids: [["rtx5060-msi", "Full HD"], ["rtx5070-msi", "QHD"], ["rx9070xt-asus", "QHD max / 4K"], ["rtx5080-inno3d", "4K ультра"]] }]],
+  "pc-select": [[6, { t: "skus", cap: "З асортименту", ids: [["mac-mini-m4", "Офіс і дім"], ["imac-m4", "Все в одному"], ["steam-machine", "Ігри на ТВ"]] }]],
 };

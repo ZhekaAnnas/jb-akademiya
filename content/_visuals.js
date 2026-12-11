@@ -44,6 +44,7 @@ JB.VIS = {
   "bs-process": [[0, { t: "fig", fig: "bs_steps" }]],
   "bs-needs": [[1, { t: "fig", fig: "bs_ppf" }], [3, { t: "fig", fig: "bs_iceberg" }]],
   "bs-hall": [[0, { t: "fig", fig: "bs_hall" }]],
+  "bs-queue": [[2, { t: "fig", fig: "bs_queue" }]],
   "bs-clean": [[0, { t: "fig", fig: "bs_clean" }]],
   "bs-dress": [[1, { t: "fig", fig: "bs_dress" }]],
   "bs-services": [[1, { t: "fig", fig: "bs_services" }]],

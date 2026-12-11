@@ -7,11 +7,19 @@
  * Аркуш «Співробітники»: ID | Ім'я | Прізвище | PIN | Посада | Активний
  * Активний: «так» = може входити, «очікує» = нова заявка з реєстрації, «ні» = доступ закрито.
  * ID заповнюється сам при першому вході. Результати прив'язані до ID, тому ім'я можна міняти без втрати історії.
+ *
+ * Чек-листи стандартів: стовпець «Чек-листи» в аркуші «Співробітники» (з'явиться сам).
+ * «так» = людина може проводити перевірки (директор магазину, відповідальний за зміну).
+ * Посада зі словом «директор» або «керівник» має доступ автоматично.
+ * Перевірки пишуться в аркуші «Чек-листи» (одна перевірка = рядок) і «Чек-листи: пункти» (один пункт = рядок).
  */
 
 var SHEET_STAFF = 'Співробітники';
 var SHEET_RESULTS = 'Результати';
 var PASS = 80;
+var SHEET_CHECKS = 'Чек-листи';
+var SHEET_ITEMS = 'Чек-листи: пункти';
+var COL_CHECKER = 'Чек-листи';
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -22,17 +30,52 @@ function doGet(e) {
     else if (p.action === 'progress') out = progress_(p);
     else if (p.action === 'rename') out = rename_(p);
     else if (p.action === 'register') out = register_(p);
+    else if (p.action === 'staff') out = staffList_(p);
+    else if (p.action === 'checks') out = checks_(p);
+    else if (p.action === 'checkDelete') out = checkDelete_(p);
     else out = { ok: true, service: 'JB Academy' };
   } catch (err) {
     out = { ok: false, error: String(err) };
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return json_(out);
 }
+
+/* POST використовується для збереження перевірки: відповіді не влазять в адресу запиту */
+function doPost(e) {
+  var out;
+  try {
+    var p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (p.action === 'checkSave') out = checkSave_(p);
+    else out = { ok: false, error: 'Невідома дія' };
+  } catch (err) {
+    out = { ok: false, error: String(err) };
+  }
+  return json_(out);
+}
+
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function norm_(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[ʼ'’`]/g, "'"); }
 function staff_() { return SpreadsheetApp.getActive().getSheetByName(SHEET_STAFF); }
 function isActive_(v) { var a = norm_(v); return a === 'так' || a === 'yes'; }
-function toUser_(r, row) { return { row: row, id: String(r[0]), first: String(r[1]).trim(), last: String(r[2]).trim(), role: String(r[4]).trim() }; }
+function toUser_(r, row) { return { row: row, id: String(r[0]), first: String(r[1]).trim(), last: String(r[2]).trim(), role: String(r[4]).trim(), checker: isChecker_(r) }; }
+
+/* Хто може проводити перевірки: «так» у стовпці «Чек-листи» або посада директора / керівника */
+var CHECKER_COL_ = null;
+function checkerCol_() {
+  if (CHECKER_COL_ != null) return CHECKER_COL_;
+  var sh = staff_(); if (!sh) return (CHECKER_COL_ = -1);
+  var head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 6)).getDisplayValues()[0];
+  for (var i = 0; i < head.length; i++) if (norm_(head[i]) === norm_(COL_CHECKER)) return (CHECKER_COL_ = i);
+  var c = Math.max(sh.getLastColumn(), 6) + 1;
+  sh.getRange(1, c).setValue(COL_CHECKER).setFontWeight('bold');
+  return (CHECKER_COL_ = c - 1);
+}
+function isChecker_(r) {
+  var c = checkerCol_();
+  if (c >= 0 && isActive_(r[c])) return true;
+  return /директор|керівник/i.test(String(r[4] || ''));
+}
 
 /* Вхід по імені, прізвищу та PIN */
 function findByName_(first, last, pin) {
@@ -99,7 +142,7 @@ function register_(p) {
   return { ok: true };
 }
 
-function pub_(u) { return { id: u.id, first: u.first, last: u.last, role: u.role }; }
+function pub_(u) { return { id: u.id, first: u.first, last: u.last, role: u.role, checker: !!u.checker }; }
 
 function login_(p) {
   var u = findByName_(p.first, p.last, p.pin);
@@ -149,4 +192,102 @@ function best_(id) {
     if (!best[k] || Number(r[8]) > best[k].pct) best[k] = { cat: r[10], test: r[11], pct: Number(r[8]) };
   });
   return Object.keys(best).map(function (k) { return best[k]; });
+}
+
+/* ---------- Чек-листи стандартів ---------- */
+var CHECK_HEAD = ['Дата', 'ID перевірки', 'Перевіряв', 'ID співробітника', 'Співробітник', 'Посада', 'ID чек-листа', 'Чек-лист', 'Ок', 'Не ок', 'Не застосовно', '%', 'Загальний коментар', 'Відповіді (для сайту)', 'ID перевіряючого'];
+var ITEM_HEAD = ['ID перевірки', 'Дата', 'Співробітник', 'Чек-лист', 'Блок', 'Пункт', 'Оцінка', 'Коментар', 'Перевіряв', 'ID пункту'];
+
+function sheet_(name, head) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/* Список активних співробітників для вибору в чек-листі */
+function staffList_(p) {
+  var u = findById_(p.id, p.pin);
+  if (!u) return { ok: false, auth: false };
+  if (!u.checker) return { ok: false, error: 'Немає доступу до чек-листів' };
+  var sh = staff_(), rows = sh.getDataRange().getDisplayValues(), list = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (!isActive_(rows[i][5]) || !String(rows[i][1]).trim()) continue;
+    list.push(pub_(ensureId_(sh, toUser_(rows[i], i + 1))));
+  }
+  return { ok: true, staff: list };
+}
+
+function checkSave_(p) {
+  var u = findById_(p.id, p.pin);
+  if (!u) return { ok: false, auth: false, error: 'Немає доступу' };
+  if (!u.checker) return { ok: false, error: 'Немає доступу до чек-листів' };
+  var c = p.check || {};
+  if (!c.uid || !c.list || !c.items || !c.items.length) return { ok: false, error: 'Порожня перевірка' };
+  var sh = sheet_(SHEET_CHECKS, CHECK_HEAD), shi = sheet_(SHEET_ITEMS, ITEM_HEAD);
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    if (sh.getLastRow() > 1) {
+      var ids = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getDisplayValues();
+      for (var i = 0; i < ids.length; i++) if (ids[i][0] === String(c.uid)) return { ok: true, dup: true };
+    }
+    var ok = 0, no = 0, na = 0;
+    c.items.forEach(function (x) { if (x.v === 'ok') ok++; else if (x.v === 'no') no++; else na++; });
+    var pct = ok + no ? Math.round(ok * 100 / (ok + no)) : 0;
+    var when = c.date ? new Date(c.date) : new Date();
+    var by = u.first + ' ' + u.last;
+    var answers = JSON.stringify({ items: c.items.map(function (x) { return [x.i, x.v, x.c || '']; }) });
+    sh.appendRow([when, String(c.uid), by, String(c.emp || ''), String(c.empName || '').slice(0, 80), String(c.empRole || '').slice(0, 40),
+      String(c.list).slice(0, 40), String(c.listTitle || c.list).slice(0, 80), ok, no, na, pct, String(c.comment || '').slice(0, 2000), answers, u.id]);
+    var v = { ok: 'ок', no: 'не ок', na: 'н/з' };
+    var rows = c.items.map(function (x) {
+      return [String(c.uid), when, String(c.empName || ''), String(c.listTitle || c.list), String(x.b || ''), String(x.t || x.i), v[x.v] || 'н/з', String(x.c || '').slice(0, 1000), by, String(x.i)];
+    });
+    shi.getRange(shi.getLastRow() + 1, 1, rows.length, ITEM_HEAD.length).setValues(rows);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
+/* Історія перевірок: керівник бачить усі, співробітник лише свої */
+function checks_(p) {
+  var u = findById_(p.id, p.pin);
+  if (!u) return { ok: false, auth: false };
+  var sh = SpreadsheetApp.getActive().getSheetByName(SHEET_CHECKS);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, checks: [], checker: u.checker };
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, CHECK_HEAD.length).getValues(), out = [];
+  rows.forEach(function (r) {
+    if (!u.checker && String(r[3]) !== String(u.id)) return;
+    var a = {}; try { a = JSON.parse(r[13] || '{}'); } catch (e) {}
+    out.push({ uid: String(r[1]), date: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), by: String(r[2]), byId: String(r[14] || ''),
+      emp: String(r[3]), empName: String(r[4]), empRole: String(r[5]), list: String(r[6]), listTitle: String(r[7]), comment: String(r[12] || ''),
+      items: (a.items || []).map(function (x) { return { i: x[0], v: x[1], c: x[2] }; }) });
+  });
+  return { ok: true, checks: out, checker: u.checker };
+}
+
+/* Видалити помилкову перевірку (лише той, хто її провів) */
+function checkDelete_(p) {
+  var u = findById_(p.id, p.pin);
+  if (!u) return { ok: false, auth: false };
+  if (!u.checker) return { ok: false, error: 'Немає доступу' };
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(SHEET_CHECKS), shi = ss.getSheetByName(SHEET_ITEMS);
+    if (sh && sh.getLastRow() > 1) {
+      var r = sh.getRange(2, 1, sh.getLastRow() - 1, CHECK_HEAD.length).getDisplayValues();
+      for (var i = r.length - 1; i >= 0; i--) {
+        if (r[i][1] !== String(p.uid)) continue;
+        if (r[i][14] && r[i][14] !== String(u.id)) return { ok: false, error: 'Видалити може лише той, хто проводив перевірку' };
+        sh.deleteRow(i + 2);
+      }
+    }
+    if (shi && shi.getLastRow() > 1) {
+      var ri = shi.getRange(2, 1, shi.getLastRow() - 1, 1).getDisplayValues();
+      for (var j = ri.length - 1; j >= 0; j--) if (ri[j][0] === String(p.uid)) shi.deleteRow(j + 2);
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }

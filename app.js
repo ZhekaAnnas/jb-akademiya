@@ -87,7 +87,7 @@
   }
   var NAV = 0;
   window.addEventListener("hashchange", function () { NAV++; });
-  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; return "#/"; }
+  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "st") return p.length > 1 && p[1] ? "#/st" : "#/"; if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; return "#/"; }
   function topnav() {
     var h = location.hash || "#/", s = h.indexOf("#/search") === 0, m = h.indexOf("#/me") === 0;
     return '<nav class="topnav"><a class="' + (!s && !m ? "on" : "") + '" href="#/">Головна</a><a class="' + (s ? "on" : "") + '" href="#/search/">' + ic("search", 16) + 'Пошук</a><a class="' + (m ? "on" : "") + '" href="#/me">Мій прогрес</a></nav>';
@@ -130,7 +130,7 @@
       api({ action: "login", first: first, last: last, pin: pin }).then(function (r) {
         if (!r.ok) { le.textContent = r.error || "Невірне ім'я, прізвище або PIN"; lb.disabled = false; lb.textContent = "Увійти"; return; }
         var u = r.user || {};
-        user = { id: u.id || "local", first: u.first || first, last: u.last || last, pin: pin, role: u.role || "" };
+        user = { id: u.id || "local", first: u.first || first, last: u.last || last, pin: pin, role: u.role || "", checker: !!u.checker };
         save(LS_USER, user);
         if (r.results) { mergeResults(r.results); }
         route();
@@ -232,6 +232,7 @@
     if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(ll.title) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
     h += '<div class="stats"><div><b>' + done + "</b>уроків складено з " + total + '</div><div><b>' + streak() + "</b>днів поспіль</div><div><b>" + CATS.filter(examPassed).length + "</b>іспитів складено</div></div>";
     h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
+    if (user.checker) h += '<a class="space st-space" href="#/st"><span class="ic">' + ic("check", 26) + '</span><span class="t"><b>Стандарти</b><span>Чек-листи керівника: перевірка продавців і магазину, прогрес</span><small>' + (STD.lists || []).length + ' чек-листи</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     SPACES.forEach(function (s) {
       var cs = spaceCats(s), tot = 0, dn = 0;
       cs.forEach(function (c) { c.lessons.forEach(function (l) { tot++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= (CFG.PASS_PERCENT || 80)) dn++; }); });
@@ -813,6 +814,7 @@
       h += "</div></details>";
     });
     h += "</div>";
+    h += '<h2>Стандарти</h2><div class="list"><button class="row" onclick="location.hash=\'#/st' + (user.checker ? "" : "/e/" + esc(user.id)) + '\'"><span class="t"><b>' + (user.checker ? "Чек-листи і прогрес команди" : "Мої перевірки за стандартами") + '</b><span>' + (user.checker ? "Перевірки продавців і магазину" : "Результати перевірок від керівника") + '</span></span><span class="chev">' + ic("next", 18) + "</span></button></div>";
     h += '<h2>Налаштування</h2><details class="sect"><summary><span class="ic">' + ic("user", 20) + '</span><span class="t"><b>Змінити ім\'я</b><span>Якщо помилився або змінилось прізвище</span></span></summary><div class="in" style="padding-left:4px">' +
       '<div class="login" style="min-height:0;padding:0;display:block"><input id="pf" value="' + esc(user.first) + '" placeholder="Ім\'я" aria-label="Ім\'я"><input id="pl" value="' + esc(user.last) + '" placeholder="Прізвище" aria-label="Прізвище"></div>' +
       '<div class="err" id="pe"></div><button class="btn" id="ps">Зберегти</button></div></details>';
@@ -833,12 +835,362 @@
     };
   }
 
+  /* ---------- стандарти: чек-листи керівника ---------- */
+  var STD = window.JB.STANDARDS || { lists: [] };
+  var ST = { checks: load("jb_st_checks", []), staff: load("jb_st_staff", []), loaded: false, err: "" };
+  var STORE = { id: "store", first: "Магазин", last: "", role: "" };
+  function stList(id) { return STD.lists.filter(function (l) { return l.id === id; })[0]; }
+  function stItems(l) { var r = []; l.blocks.forEach(function (b) { b.items.forEach(function (it) { r.push({ b: b, it: it }); }); }); return r; }
+  function stQueue() { return load("jb_st_queue", []); }
+  function stPct(c) { var ok = 0, no = 0; c.items.forEach(function (x) { if (x.v === "ok") ok++; else if (x.v === "no") no++; }); return ok + no ? Math.round(ok * 100 / (ok + no)) : 0; }
+  function stCount(c, v) { return c.items.filter(function (x) { return x.v === v; }).length; }
+  function stAll() {
+    var q = stQueue(), seen = {}, out = [];
+    q.forEach(function (c) { seen[c.uid] = 1; out.push(Object.assign({ pending: true }, c)); });
+    ST.checks.forEach(function (c) { if (!seen[c.uid]) out.push(c); });
+    return out.sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
+  }
+  function stEmp(id) { if (id === "store") return STORE; return ST.staff.filter(function (s) { return String(s.id) === String(id); })[0]; }
+  function stEmpName(c) { return c.emp === "store" ? "Магазин" : c.empName || ""; }
+  function stDate(d, withTime) { var x = new Date(d); if (isNaN(x)) return ""; var s = ("0" + x.getDate()).slice(-2) + "." + ("0" + (x.getMonth() + 1)).slice(-2) + "." + x.getFullYear(); return withTime ? s + ", " + ("0" + x.getHours()).slice(-2) + ":" + ("0" + x.getMinutes()).slice(-2) : s; }
+  function stBadge(p) { return '<span class="badge ' + (p >= 90 ? "ok" : p >= 70 ? "" : "bad") + '">' + p + "%</span>"; }
+  function stAgo(days) { return Date.now() - days * 864e5; }
+  function apiPost(body) {
+    return fetch(CFG.API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), redirect: "follow" }).then(function (r) { return r.json(); });
+  }
+  function stLoad() {
+    if (!CFG.API_URL) { ST.loaded = true; return Promise.resolve(); }
+    var jobs = [api({ action: "checks", id: user.id, pin: user.pin }).then(function (r) {
+      if (r && r.ok && r.checks) { ST.checks = r.checks; save("jb_st_checks", ST.checks); ST.err = ""; if (r.checker != null && !!r.checker !== !!user.checker) { user.checker = !!r.checker; save(LS_USER, user); } }
+      else if (r && r.service) ST.err = "old";
+    })];
+    if (user.checker) jobs.push(api({ action: "staff", id: user.id, pin: user.pin }).then(function (r) { if (r && r.ok && r.staff) { ST.staff = r.staff; save("jb_st_staff", ST.staff); } }));
+    return Promise.all(jobs).then(function () { ST.loaded = true; return stFlush(); }).catch(function () { ST.loaded = true; ST.err = "net"; });
+  }
+  function stFlush() {
+    var q = stQueue(); if (!q.length || !CFG.API_URL) return Promise.resolve();
+    return q.reduce(function (p, c) {
+      return p.then(function () {
+        var body = { action: "checkSave", id: user.id, pin: user.pin, check: c };
+        return apiPost(body).then(function (r) {
+          if (r && r.ok) {
+            save("jb_st_queue", stQueue().filter(function (x) { return x.uid !== c.uid; }));
+            var cc = Object.assign({}, c); delete cc.pending; cc.by = fullName(user); cc.byId = user.id;
+            if (!ST.checks.some(function (x) { return x.uid === c.uid; })) { ST.checks.unshift(cc); save("jb_st_checks", ST.checks); }
+          } else if (r && r.service) ST.err = "old";
+        });
+      });
+    }, Promise.resolve()).catch(function () {});
+  }
+  function stShell(title, h, after) {
+    shell(title, true, h);
+    if (after) after();
+  }
+  function stWithData(fn) {
+    if (ST.loaded) return fn();
+    fn();
+    stLoad().then(function () { if ((location.hash || "").indexOf("#/st") === 0 && !document.querySelector(".st-form")) route(); });
+  }
+  function stNote() {
+    var q = stQueue(), h = "";
+    if (ST.err === "old") h += '<div class="note warn">Google Таблиця ще не оновлена під чек-листи, тому перевірки зберігаються тільки на цьому пристрої. Онови код Apps Script (інструкція у керівника).</div>';
+    else if (q.length) h += '<div class="note warn">Не надіслано в таблицю: ' + q.length + ' ' + (q.length === 1 ? "перевірка" : q.length < 5 ? "перевірки" : "перевірок") + '. <a href="javascript:void 0" id="stsend">Надіслати зараз</a></div>';
+    return h;
+  }
+  function stBindNote() {
+    var b = document.getElementById("stsend");
+    if (b) b.onclick = function () { b.textContent = "Надсилаю…"; stFlush().then(function () { toast(stQueue().length ? "Немає зв'язку, спробуй пізніше" : "Надіслано"); route(); }); };
+  }
+
+  /* головна розділу */
+  function viewSt() {
+    if (!user.checker) return viewStEmp(user.id, true);
+    stWithData(function () {
+      var all = stAll(), month = all.filter(function (c) { return new Date(c.date) > stAgo(30); });
+      var avg = month.length ? Math.round(month.reduce(function (s, c) { return s + stPct(c); }, 0) / month.length) : 0;
+      var lastStore = all.filter(function (c) { return c.emp === "store"; })[0];
+      var h = '<div class="hello"><p class="eyebrow">Чек-листи керівника</p><h1>Стандарти</h1><p class="sub">Перевіряй продавців і магазин за стандартами JustBuy, дивись прогрес і повторювані помилки.</p></div>';
+      h += stNote();
+      h += '<a class="hero-card" href="#/st/new"><span class="t"><small>Почати</small><b>Нова перевірка</b></span><span class="go">' + ic("check", 22) + "</span></a>";
+      h += '<div class="stats"><div><b>' + month.length + "</b>перевірок за 30 днів</div><div><b>" + (month.length ? avg + "%" : "—") + "</b>середній результат</div><div><b>" + (lastStore ? stPct(lastStore) + "%" : "—") + "</b>магазин, остання</div></div>";
+      h += "<h2>Команда</h2>";
+      var people = ST.staff.filter(function (s) { return String(s.id) !== String(user.id) || all.some(function (c) { return c.emp === String(s.id); }); });
+      if (!people.length) h += '<p class="empty">' + (ST.loaded ? "Список співробітників порожній." : "Завантажую…") + "</p>";
+      else {
+        h += '<div class="list">';
+        people.forEach(function (s) {
+          var cs = all.filter(function (c) { return c.emp === String(s.id); });
+          var last = cs[0], prev = cs.filter(function (c) { return last && c.list === last.list; })[1];
+          var trend = last && prev ? stPct(last) - stPct(prev) : null;
+          h += '<button class="row" onclick="location.hash=\'#/st/e/' + esc(s.id) + '\'"><span class="avatar sm">' + esc(initials(s)) + '</span><span class="t"><b>' + esc(fullName(s)) + "</b><span>" + esc(s.role || "") + (last ? " · остання " + stDate(last.date) : " · ще не перевіряли") + (trend ? " · " + (trend > 0 ? "▲ +" : "▼ ") + trend + "%" : "") + "</span></span>" + (last ? stBadge(stPct(last)) : "") + '<span class="chev">' + ic("next", 18) + "</span></button>";
+        });
+        h += "</div>";
+      }
+      h += "<h2>Магазин</h2>";
+      h += '<div class="list"><button class="row" onclick="location.hash=\'#/st/e/store\'"><span class="avatar sm">' + ic("home", 18) + '</span><span class="t"><b>Вигляд і порядок</b><span>' + (lastStore ? "Остання перевірка " + stDate(lastStore.date) + " · " + esc(lastStore.by || "") : "Ще не перевіряли") + "</span></span>" + (lastStore ? stBadge(stPct(lastStore)) : "") + '<span class="chev">' + ic("next", 18) + "</span></button></div>";
+      var top = stTopFails(month, 6);
+      if (top.length) {
+        h += '<h2>Найчастіше «не ок» за 30 днів</h2><div class="list">';
+        top.forEach(function (x) { h += '<div class="row st-fail"><span class="t"><b>' + esc(x.t) + "</b><span>" + esc(x.list) + "</span></span>" + '<span class="badge bad">' + x.n + "×</span></div>"; });
+        h += "</div>";
+      }
+      if (all.length) {
+        h += '<h2>Останні перевірки</h2><div class="list">';
+        all.slice(0, 10).forEach(function (c) { h += stRow(c, true); });
+        h += "</div>";
+      }
+      h += '<div class="btns"><a class="btn ghost" href="#/st/std">' + ic("doc", 18) + "Що перевіряємо: усі пункти</a></div>";
+      stShell("Стандарти", h, stBindNote);
+    });
+  }
+  function stRow(c, showName) {
+    var l = stList(c.list);
+    return '<button class="row" onclick="location.hash=\'#/st/v/' + esc(c.uid) + '\'"><span class="t"><b>' + esc(showName && c.emp !== "store" ? stEmpName(c) + " · " + (l ? l.title : c.listTitle) : (l ? l.title : c.listTitle)) + "</b><span>" + stDate(c.date, true) + (c.by ? " · перевіряв " + esc(c.by) : "") + " · не ок: " + stCount(c, "no") + (c.pending ? " · не надіслано" : "") + "</span></span>" + stBadge(stPct(c)) + '<span class="chev">' + ic("next", 18) + "</span></button>";
+  }
+  function stTopFails(checks, n) {
+    var m = {};
+    checks.forEach(function (c) {
+      var l = stList(c.list); if (!l) return;
+      var map = {}; stItems(l).forEach(function (x) { map[x.it.id] = x.it.t; });
+      c.items.forEach(function (x) { if (x.v !== "no" || !map[x.i]) return; var k = c.list + "/" + x.i; if (!m[k]) m[k] = { t: map[x.i], list: l.title, n: 0 }; m[k].n++; });
+    });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, n);
+  }
+
+  /* нова перевірка: вибір чек-листа і співробітника */
+  function viewStNew(listId) {
+    if (!user.checker) return go("#/st");
+    var l = listId && stList(listId);
+    if (!l) {
+      var h = '<h1>Нова перевірка</h1><p class="sub">Що перевіряємо?</p><div class="spaces">';
+      STD.lists.forEach(function (x) {
+        var n = stItems(x).length;
+        h += '<a class="space" href="#/st/new/' + x.id + '"><span class="ic">' + ic(x.target === "store" ? "home" : "user", 26) + '</span><span class="t"><b>' + esc(x.title) + "</b><span>" + esc(x.sub) + "</span><small>" + n + " пунктів" + (x.target === "store" ? " · магазин" : " · співробітник") + '</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
+      });
+      return stShell("Нова перевірка", h + "</div>");
+    }
+    if (l.target === "store") return go("#/st/run/" + l.id + "/store");
+    stWithData(function () {
+      var h = '<p class="eyebrow">' + esc(l.title) + '</p><h1>Кого перевіряємо?</h1>';
+      h += '<div class="search">' + ic("search", 20) + '<input id="stq" type="search" placeholder="Пошук за ім\'ям" autocomplete="off" aria-label="Пошук співробітника"></div>';
+      h += '<div class="list" id="stp">';
+      if (!ST.staff.length) h += '<p class="empty">' + (ST.loaded ? "Немає співробітників. Додай їх в аркуш «Співробітники»." : "Завантажую…") + "</p>";
+      ST.staff.forEach(function (s) {
+        h += '<button class="row" data-n="' + esc((fullName(s) + " " + s.role).toLowerCase()) + '" onclick="location.hash=\'#/st/run/' + l.id + "/" + esc(s.id) + '\'"><span class="avatar sm">' + esc(initials(s)) + '</span><span class="t"><b>' + esc(fullName(s)) + "</b><span>" + esc(s.role || "") + '</span></span><span class="chev">' + ic("next", 18) + "</span></button>";
+      });
+      h += "</div>";
+      stShell("Кого перевіряємо", h, function () {
+        var q = document.getElementById("stq");
+        q.oninput = function () { var v = q.value.trim().toLowerCase(); document.querySelectorAll("#stp .row").forEach(function (r) { r.style.display = !v || r.getAttribute("data-n").indexOf(v) >= 0 ? "" : "none"; }); };
+      });
+    });
+  }
+
+  /* заповнення чек-листа */
+  function viewStRun(listId, empId) {
+    if (!user.checker) return go("#/st");
+    var l = stList(listId), emp = stEmp(empId);
+    if (!l) return go("#/st/new");
+    if (!emp) { if (!ST.loaded) return stLoad().then(function () { viewStRun(listId, empId); }); return go("#/st/new/" + listId); }
+    var dk = "jb_st_draft_" + listId + "_" + empId, d = load(dk, null) || { a: {}, c: {}, g: "" };
+    var items = stItems(l), prev = stAll().filter(function (c) { return c.emp === String(empId) && c.list === listId; })[0];
+    var prevNo = {}; if (prev) prev.items.forEach(function (x) { if (x.v === "no") prevNo[x.i] = x.c || 1; });
+    var h = '<div class="st-form"><p class="eyebrow">' + esc(l.title) + "</p><h1>" + esc(empId === "store" ? "Магазин" : fullName(emp)) + '</h1><p class="sub">' + stDate(new Date(), true) + " · перевіряє " + esc(fullName(user)) + (prev ? " · минулого разу " + stPct(prev) + "%" : "") + "</p>";
+    h += '<div class="note tip">Познач кожен пункт: <b>Ок</b> або <b>Не ок</b>. «Н/З» означає, що ситуації не було. До «не ок» коротко напиши, що саме. Пункти, які були «не ок» минулого разу, позначені.</div>';
+    l.blocks.forEach(function (b) {
+      h += "<h3>" + esc(b.title) + "</h3>";
+      b.items.forEach(function (it) {
+        var v = d.a[it.id] || "", c = d.c[it.id] || "";
+        h += '<div class="st-it' + (v ? " v-" + v : "") + '" data-i="' + it.id + '"><div class="st-t">' + esc(it.t) + (prevNo[it.id] ? '<span class="st-prev">Минулого разу не ок' + (prevNo[it.id] !== 1 ? ": " + esc(prevNo[it.id]) : "") + "</span>" : "") + '</div><div class="st-b">' +
+          '<button class="st-v ok' + (v === "ok" ? " on" : "") + '" data-v="ok">' + ic("check", 18) + "Ок</button>" +
+          '<button class="st-v no' + (v === "no" ? " on" : "") + '" data-v="no">' + ic("x", 18) + "Не ок</button>" +
+          (it.na ? '<button class="st-v na' + (v === "na" ? " on" : "") + '" data-v="na">Н/З</button>' : "") +
+          '<button class="st-cm' + (c ? " on" : "") + '" aria-label="Коментар">' + ic("doc", 18) + "</button></div>" +
+          '<textarea class="st-c" placeholder="Коментар: що саме не так або що добре"' + (c || v === "no" ? "" : " hidden") + ">" + esc(c) + "</textarea></div>";
+      });
+    });
+    h += '<h3>Загальний коментар</h3><textarea class="st-c st-g" id="stg" placeholder="Що вийшло добре, що покращити, про що домовились і до коли">' + esc(d.g || "") + "</textarea>";
+    h += '<div class="err" id="ste"></div><div class="btns"><button class="btn ghost" id="stclr">Очистити</button></div></div>';
+    h += '<div class="cbar st-bar"><div><b id="stn"></b><span id="stp2"></span></div><button class="btn" id="sts">Зберегти</button></div>';
+    stShell("Перевірка", h, function () {
+      function persist() { save(dk, d); }
+      function upd() {
+        var done = items.filter(function (x) { return d.a[x.it.id]; }).length, ok = 0, no = 0;
+        items.forEach(function (x) { if (d.a[x.it.id] === "ok") ok++; else if (d.a[x.it.id] === "no") no++; });
+        document.getElementById("stn").textContent = "Заповнено " + done + " з " + items.length;
+        document.getElementById("stp2").textContent = ok + no ? "Результат " + Math.round(ok * 100 / (ok + no)) + "% · не ок: " + no : "Позначай пункти";
+      }
+      document.querySelectorAll(".st-it").forEach(function (el) {
+        var id = el.getAttribute("data-i"), ta = el.querySelector("textarea");
+        el.querySelectorAll(".st-v").forEach(function (b) {
+          b.onclick = function () {
+            var v = b.getAttribute("data-v"); d.a[id] = d.a[id] === v ? "" : v;
+            el.classList.remove("miss"); if (!document.querySelector(".st-it.miss")) document.getElementById("ste").textContent = "";
+            el.className = "st-it" + (d.a[id] ? " v-" + d.a[id] : "");
+            el.querySelectorAll(".st-v").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-v") === d.a[id]); });
+            if (d.a[id] === "no") ta.hidden = false; else if (!ta.value.trim()) ta.hidden = true;
+            persist(); upd();
+          };
+        });
+        el.querySelector(".st-cm").onclick = function () { ta.hidden = false; ta.focus(); };
+        ta.oninput = function () { d.c[id] = ta.value; el.querySelector(".st-cm").classList.toggle("on", !!ta.value.trim()); persist(); };
+      });
+      var g = document.getElementById("stg"); g.oninput = function () { d.g = g.value; persist(); };
+      document.getElementById("stclr").onclick = function () { if (!confirm("Очистити всі позначки в цій перевірці?")) return; localStorage.removeItem(dk); viewStRun(listId, empId); };
+      document.getElementById("sts").onclick = function () {
+        var miss = items.filter(function (x) { return !d.a[x.it.id]; });
+        var e = document.getElementById("ste");
+        document.querySelectorAll(".st-it.miss").forEach(function (x) { x.classList.remove("miss"); });
+        if (miss.length) {
+          miss.forEach(function (x) { var el = document.querySelector('.st-it[data-i="' + x.it.id + '"]'); if (el) el.classList.add("miss"); });
+          e.textContent = "Не позначено пунктів: " + miss.length + ". Вони підсвічені.";
+          var f = document.querySelector(".st-it.miss"); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        var c = {
+          uid: user.id + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: new Date().toISOString(),
+          list: l.id, listTitle: l.title, emp: String(empId), empName: empId === "store" ? "Магазин" : fullName(emp), empRole: emp.role || "",
+          by: fullName(user), byId: String(user.id), comment: d.g || "",
+          items: items.map(function (x) { return { i: x.it.id, b: x.b.title, t: x.it.t, v: d.a[x.it.id], c: (d.c[x.it.id] || "").trim() }; })
+        };
+        var q = stQueue(); q.push(c); save("jb_st_queue", q); localStorage.removeItem(dk);
+        var btn = this; btn.disabled = true; btn.textContent = "Зберігаю…";
+        stFlush().then(function () {
+          toast(stQueue().some(function (x) { return x.uid === c.uid; }) ? "Збережено на пристрої, надішлю пізніше" : "Збережено в таблицю");
+          go("#/st/v/" + c.uid);
+        });
+      };
+      upd();
+    });
+  }
+
+  /* перегляд однієї перевірки */
+  function viewStCheck(uid) {
+    stWithData(function () {
+      var all = stAll(), c = all.filter(function (x) { return x.uid === uid; })[0];
+      if (!c) return stShell("Перевірка", '<p class="empty">' + (ST.loaded ? "Перевірку не знайдено." : "Завантажую…") + "</p>");
+      var l = stList(c.list), p = stPct(c);
+      var prev = all.filter(function (x) { return x.emp === c.emp && x.list === c.list && new Date(x.date) < new Date(c.date); })[0];
+      var h = '<p class="eyebrow">' + esc(l ? l.title : c.listTitle) + "</p><h1>" + esc(stEmpName(c)) + '</h1><p class="sub">' + stDate(c.date, true) + (c.by ? " · перевіряв " + esc(c.by) : "") + (c.pending ? " · не надіслано в таблицю" : "") + "</p>";
+      h += stNote();
+      h += '<div class="stats"><div><b>' + p + "%</b>результат" + (prev ? " (" + (p - stPct(prev) >= 0 ? "+" : "") + (p - stPct(prev)) + "% до минулої)" : "") + '</div><div><b>' + stCount(c, "ok") + "</b>ок</div><div><b>" + stCount(c, "no") + "</b>не ок</div></div>";
+      if (c.comment) h += '<div class="note">' + esc(c.comment).replace(/\n/g, "<br>") + "</div>";
+      var by = {}; c.items.forEach(function (x) { by[x.i] = x; });
+      var blocks = l ? l.blocks : [{ title: "", items: c.items.map(function (x) { return { id: x.i, t: x.t || x.i }; }) }];
+      blocks.forEach(function (b) {
+        var its = b.items.filter(function (it) { return by[it.id]; }); if (!its.length) return;
+        var ok = its.filter(function (it) { return by[it.id].v === "ok"; }).length, no = its.filter(function (it) { return by[it.id].v === "no"; }).length;
+        h += '<h3>' + esc(b.title) + ' <span class="st-bp">' + (ok + no ? Math.round(ok * 100 / (ok + no)) + "%" : "н/з") + "</span></h3>";
+        its.forEach(function (it) {
+          var x = by[it.id];
+          h += '<div class="st-it ro v-' + x.v + '"><div class="st-t"><span class="st-mk">' + (x.v === "ok" ? ic("check", 16) : x.v === "no" ? ic("x", 16) : "—") + "</span>" + esc(it.t) + "</div>" + (x.c ? '<div class="st-cv">' + esc(x.c) + "</div>" : "") + "</div>";
+        });
+      });
+      h += '<div class="btns">' + (c.emp ? '<a class="btn ghost" href="#/st/e/' + esc(c.emp) + '">' + ic("chart", 18) + "Прогрес</a>" : "") + (user.checker ? '<a class="btn dark" href="#/st/run/' + esc(c.list) + "/" + esc(c.emp) + '">Нова перевірка</a>' : "") + (user.checker && (c.pending || String(c.byId) === String(user.id)) ? '<button class="btn ghost" id="stdel">Видалити</button>' : "") + "</div>";
+      stShell("Перевірка", h, function () {
+        stBindNote();
+        var del = document.getElementById("stdel");
+        if (del) del.onclick = function () {
+          if (!confirm("Видалити цю перевірку? Її буде прибрано і з Google Таблиці.")) return;
+          save("jb_st_queue", stQueue().filter(function (x) { return x.uid !== uid; }));
+          var done = function () { ST.checks = ST.checks.filter(function (x) { return x.uid !== uid; }); save("jb_st_checks", ST.checks); toast("Видалено"); go("#/st"); };
+          if (c.pending || !CFG.API_URL) return done();
+          del.disabled = true;
+          api({ action: "checkDelete", id: user.id, pin: user.pin, uid: uid }).then(function (r) { if (r.ok) done(); else { toast(r.error || "Не вдалось видалити"); del.disabled = false; } }).catch(function () { toast("Немає зв'язку"); del.disabled = false; });
+        };
+      });
+    });
+  }
+
+  /* прогрес співробітника або магазину */
+  function viewStEmp(empId, self) {
+    stWithData(function () {
+      var all = stAll().filter(function (c) { return c.emp === String(empId); });
+      var emp = self ? user : stEmp(empId) || { first: all[0] ? all[0].empName : "Співробітник", last: "", role: all[0] ? all[0].empRole : "" };
+      var lists = STD.lists.filter(function (l) { return (empId === "store") === (l.target === "store"); });
+      var sel = load("jb_st_tab_" + empId, null); if (!lists.some(function (l) { return l.id === sel; })) sel = (all[0] && all[0].list) || lists[0].id;
+      var l = stList(sel), cs = all.filter(function (c) { return c.list === sel; });
+      var h = self ? '<p class="eyebrow">Мій прогрес</p><h1>Мої перевірки</h1><p class="sub">Результати перевірок за стандартами JustBuy від керівника.</p>' : '<p class="eyebrow">Прогрес за стандартами</p><h1>' + esc(empId === "store" ? "Магазин" : fullName(emp)) + "</h1>" + (emp.role ? '<p class="sub">' + esc(emp.role) + "</p>" : "");
+      if (lists.length > 1) h += '<div class="chips">' + lists.map(function (x) { var n = all.filter(function (c) { return c.list === x.id; }).length; return '<button class="chip' + (x.id === sel ? " on" : "") + '" data-l="' + x.id + '">' + esc(x.title) + (n ? " · " + n : "") + "</button>"; }).join("") + "</div>";
+      if (!cs.length) {
+        h += '<p class="empty">' + (ST.loaded ? "Перевірок за цим чек-листом ще немає." : "Завантажую…") + "</p>";
+      } else {
+        var last = cs[0], avg = Math.round(cs.reduce(function (s, c) { return s + stPct(c); }, 0) / cs.length);
+        h += '<div class="stats"><div><b>' + stPct(last) + "%</b>остання, " + stDate(last.date) + '</div><div><b>' + avg + "%</b>середній</div><div><b>" + cs.length + "</b>перевірок</div></div>";
+        h += stChart(cs.slice(0, 20).reverse());
+        h += "<h2>За блоками</h2><div class=\"list\">";
+        l.blocks.forEach(function (b) {
+          var ids = {}; b.items.forEach(function (it) { ids[it.id] = 1; });
+          var bp = function (c) { var ok = 0, no = 0; c.items.forEach(function (x) { if (!ids[x.i]) return; if (x.v === "ok") ok++; else if (x.v === "no") no++; }); return ok + no ? Math.round(ok * 100 / (ok + no)) : null; };
+          var lp = bp(last), vals = cs.map(bp).filter(function (x) { return x != null; });
+          var av = vals.length ? Math.round(vals.reduce(function (s, x) { return s + x; }, 0) / vals.length) : null;
+          h += '<div class="row st-blk"><span class="t"><b>' + esc(b.title) + "</b><span>" + (av != null ? "Середній " + av + "%" : "Немає даних") + '</span><span class="bar"><i style="width:' + (lp || 0) + '%"></i></span></span>' + (lp != null ? stBadge(lp) : '<span class="badge">н/з</span>') + "</div>";
+        });
+        h += "</div>";
+        var top = stTopFails(cs.slice(0, 5), 8);
+        if (top.length) {
+          h += '<h2>Повторюється «не ок»</h2><p class="sub">За останні ' + Math.min(cs.length, 5) + " перевірок</p><div class=\"list\">";
+          top.forEach(function (x) { h += '<div class="row st-fail"><span class="t"><b>' + esc(x.t) + "</b></span>" + '<span class="badge bad">' + x.n + " з " + Math.min(cs.length, 5) + "</span></div>"; });
+          h += "</div>";
+        }
+        var notes = cs.filter(function (c) { return c.comment; });
+        if (notes.length) {
+          h += "<h2>Коментарі</h2>";
+          notes.slice(0, 10).forEach(function (c) { h += '<div class="note st-note"><small>' + stDate(c.date) + (c.by ? " · " + esc(c.by) : "") + "</small>" + esc(c.comment).replace(/\n/g, "<br>") + "</div>"; });
+        }
+        h += '<h2>Усі перевірки</h2><div class="list">';
+        cs.forEach(function (c) { h += stRow(c, false); });
+        h += "</div>";
+      }
+      if (user.checker && !self) h += '<div class="btns"><a class="btn" href="#/st/run/' + sel + "/" + esc(empId) + '">' + ic("check", 18) + "Нова перевірка</a></div>";
+      if (self) h += '<div class="btns"><a class="btn ghost" href="#/st/std">' + ic("doc", 18) + "Що перевіряють: усі пункти</a></div>";
+      stShell(self ? "Мої перевірки" : "Прогрес", h, function () {
+        document.querySelectorAll(".chip[data-l]").forEach(function (b) { b.onclick = function () { save("jb_st_tab_" + empId, b.getAttribute("data-l")); route(); }; });
+      });
+    });
+  }
+  function stChart(cs) {
+    if (cs.length < 2) return "";
+    var W = 640, H = 200, L = 34, R = 12, T = 14, B = 28, n = cs.length;
+    var x = function (i) { return L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)); }, y = function (p) { return T + (H - T - B) * (1 - p / 100); };
+    var s = '<figure class="st-chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Динаміка результатів">';
+    [0, 50, 80, 100].forEach(function (g) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '" class="gl' + (g === 80 ? " g80" : "") + '"/><text x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + "</text>"; });
+    var pts = cs.map(function (c, i) { return x(i).toFixed(1) + "," + y(stPct(c)).toFixed(1); });
+    s += '<polyline points="' + pts.join(" ") + '" class="ln"/>';
+    cs.forEach(function (c, i) {
+      s += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(stPct(c)).toFixed(1) + '" r="4.5" class="pt"><title>' + stDate(c.date) + ": " + stPct(c) + "%</title></circle>";
+      if (n <= 8 || i === 0 || i === n - 1 || i % Math.ceil(n / 6) === 0) s += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + stDate(c.date).slice(0, 5) + "</text>";
+    });
+    return s + "</svg><figcaption>Результат кожної перевірки, %. Пунктир: 80%.</figcaption></figure>";
+  }
+
+  /* усі пункти стандарту */
+  function viewStStd() {
+    var h = '<p class="eyebrow">Стандарти JustBuy</p><h1>Що перевіряємо</h1><p class="sub">Власник: ' + esc(STD.owner || "") + " · оновлено " + esc(STD.updated || "") + '. Детально кожен пункт пояснено в розділі <a href="#/c/basics">«Стандарти продажу JustBuy»</a>.</p>';
+    STD.lists.forEach(function (l) {
+      h += '<details class="sect"><summary><span class="ic">' + ic(l.target === "store" ? "home" : "user", 20) + '</span><span class="t"><b>' + esc(l.title) + "</b><span>" + esc(l.sub) + " · " + stItems(l).length + ' пунктів</span></span><span class="chev">' + ic("next", 16) + '</span></summary><div class="in">';
+      l.blocks.forEach(function (b) { h += "<h3>" + esc(b.title) + '</h3><ul class="pl">' + b.items.map(function (it) { return "<li>" + esc(it.t) + "</li>"; }).join("") + "</ul>"; });
+      h += "</div></details>";
+    });
+    stShell("Що перевіряємо", h);
+  }
+
   /* ---------- router ---------- */
   function route() {
     if (!user) return viewLogin();
     var p = (location.hash || "#/").slice(2).split("/");
     if (p[0] === "search") return viewSearch(decodeURIComponent(p.slice(1).join("/")).trim());
     if (p[0] === "me") return viewMe();
+    if (p[0] === "st") {
+      switch (p[1]) {
+        case "new": return viewStNew(p[2]);
+        case "run": return viewStRun(p[2], p[3]);
+        case "v": return viewStCheck(p[2]);
+        case "e": return user.checker ? viewStEmp(p[2], false) : viewStEmp(user.id, true);
+        case "std": return viewStStd();
+        default: return viewSt();
+      }
+    }
     if (p[0] === "s") return viewSpace(p[1]);
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c) return viewHome();
@@ -859,5 +1211,5 @@
   }
   window.addEventListener("hashchange", route);
   route();
-  if (user && CFG.API_URL) api({ action: "progress", id: user.id, pin: user.pin }).then(function (r) { if (r.ok && r.user) { user.first = r.user.first; user.last = r.user.last; user.role = r.user.role; save(LS_USER, user); } if (r.ok && r.results) { mergeResults(r.results); } else if (r.ok === false && r.auth === false) { localStorage.removeItem(LS_USER); user = null; route(); } }).catch(function () {});
+  if (user && CFG.API_URL) api({ action: "progress", id: user.id, pin: user.pin }).then(function (r) { if (r.ok && r.user) { user.first = r.user.first; user.last = r.user.last; user.role = r.user.role; user.checker = !!r.user.checker; save(LS_USER, user); } if (r.ok && r.results) { mergeResults(r.results); } else if (r.ok === false && r.auth === false) { localStorage.removeItem(LS_USER); user = null; route(); } }).catch(function () {});
 })();

@@ -325,3 +325,47 @@ a.space:hover{transform:translateY(-2px);box-shadow:var(--shadow-h)}
 .space small{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-top:8px}
 .space.soon{border-style:dashed;background:none;color:var(--mute)}
 .space.soon b{color:var(--mute)}
+
+/* стандарти: чек-листи керівника */
+.badge.bad{background:var(--red-soft);color:var(--red)}
+.avatar.sm{width:40px;height:40px;font-size:14px}
+.st-space .ic{background:var(--red);color:#fff}
+.st-it{border:1px solid var(--line);border-radius:var(--r-s);padding:12px 14px;margin:8px 0;background:var(--card);transition:border-color .15s,background .15s}
+.st-it.v-ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.st-it.v-no{border-color:var(--red);background:var(--red-soft)}
+.st-it.v-na{opacity:.7}
+.st-it.miss{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn-bg)}
+.st-t{font-size:16px;line-height:1.4;font-weight:600}
+.st-prev{display:block;font-size:13px;font-weight:600;color:var(--red);margin-top:4px}
+.st-b{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.st-v,.st-cm{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+.st-v.ok.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.st-v.no.on{background:var(--red);border-color:var(--red);color:#fff}
+.st-v.na.on{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.st-cm{margin-left:auto;padding:0 12px;color:var(--mute)}
+.st-cm.on{color:var(--ink);border-color:var(--ink)}
+textarea.st-c{display:block;width:100%;min-height:64px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--fill);font:inherit;font-size:15px;color:var(--ink);resize:vertical}
+textarea.st-c[hidden]{display:none}
+textarea.st-g{min-height:110px}
+.st-bar{justify-content:space-between;gap:12px}
+.st-bar b{font-size:15px}
+.st-form{padding-bottom:90px}
+.st-it.ro{padding:10px 14px}
+.st-it.ro .st-t{font-weight:500;display:flex;gap:10px;align-items:flex-start}
+.st-mk{flex:none;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--fill);color:var(--mute);font-size:13px}
+.v-ok .st-mk{background:var(--ok);color:#fff}
+.v-no .st-mk{background:var(--red);color:#fff}
+.st-cv{font-size:14px;color:var(--ink2);margin:6px 0 0 34px;white-space:pre-line}
+.st-bp{font-size:14px;font-weight:600;color:var(--mute);margin-left:6px}
+.st-blk .t .bar{display:block;margin-top:8px;max-width:280px}
+.st-fail{min-height:56px}
+.st-fail .t b{font-weight:500;font-size:16px}
+.st-note small{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.st-chart{margin:20px 0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.st-chart svg{display:block;width:100%;height:auto}
+.st-chart .gl{stroke:var(--line);stroke-width:1}
+.st-chart .g80{stroke-dasharray:4 4;stroke:var(--mute)}
+.st-chart text{font-size:11px;fill:var(--mute);font-family:var(--font)}
+.st-chart .ln{fill:none;stroke:var(--red);stroke-width:2.5;stroke-linejoin:round}
+.st-chart .pt{fill:var(--card);stroke:var(--red);stroke-width:2.5}
+.st-chart figcaption{font-size:13px;color:var(--mute);text-align:center;margin-top:4px}

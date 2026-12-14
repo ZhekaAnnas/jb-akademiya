@@ -874,25 +874,49 @@
     ["m9", "Провів 2 розмови телефоном або в чаті за стандартом"],
     ["m10", "Самостійно провів продаж від привітання до оплати"]
   ];
+  var ONB_CALL = [
+    { d: "День 1 · близько 60 хв", t: "Як ми працюємо з клієнтом на лінії", items: [["basics", "bs-process"], ["basics", "bs-contact"], ["basics", "bs-needs"], ["basics", "bs-call"], ["basics", "bs-online"], ["sales", "sl-open"], ["train", "t-call"]] },
+    { d: "День 2 · 30 хв", t: "Пропозиція, закриття, обзвін", items: [["basics", "bs-presentation"], ["basics", "bs-addon"], ["basics", "bs-close"], ["basics", "bs-remind"]] },
+    { d: "День 3 · 30 хв", t: "Заперечення і сервіси", items: [["sales", "sl-objections"], ["sales", "sl-svc-obj"], ["train", "t-expensive"], ["train", "t-service"]] },
+    { d: "День 4 · 30 хв", t: "Закон, повернення, дані клієнта", items: [["basics", "bs-services"], ["zpp", "zpp-cheat"], ["zpp", "zpp-13"], ["basics", "bs-privacy"], ["basics", "bs-complaint"], ["train", "t-return"]] },
+    { d: "День 5 · 20 хв", t: "Смартфони", items: [["phones", "pn-basics"], ["phones", "pn-select"], ["phones", "pn-remote"]] },
+    { d: "День 6 · 25 хв", t: "Зарядні станції", items: [["stations", "st-basics"], ["stations", "st-calc"], ["stations", "st-remote"], ["train", "t-nostock"]] },
+    { d: "День 7 · 30 хв", t: "Атестація", items: [["exam", "basics"], ["exam", "sales"]] }
+  ];
+  var MENTOR_CALL = [
+    ["c1", "Відповідає корпоративною фразою «Вітаємо в JustBuy, мене звати …»"],
+    ["c2", "Виявляє потребу 2–3 питаннями, не надсилає каталог у відповідь"],
+    ["c3", "Надсилає 2–3 варіанти посиланнями з поясненням вигоди"],
+    ["c4", "Пропонує аксесуари і сервіс у розмові або в чаті"],
+    ["c5", "Підтверджує замовлення повністю: модель, колір, пам'ять, адреса, оплата, сервіси"],
+    ["c6", "Відповідає в чаті за нормою і передзвонює в обіцяний час"],
+    ["c7", "Немає товару: пропонує аналог або замовлення"],
+    ["c8", "Правильно пояснює повернення онлайн-покупки (ст. 13) і гарантію"],
+    ["c9", "Не диктує і не передає персональні дані стороннім"],
+    ["c10", "Самостійно провів розмову від привітання до оформлення замовлення"]
+  ];
+  function isCall() { return /оператор|кол-центр|колцентр|call/i.test(role()); }
+  function PLAN() { return isCall() ? ONB_CALL : ONB; }
+  function MENT() { return isCall() ? MENTOR_CALL : MENTOR; }
   function onbItem(x) {
     if (x[0] === "train") { var t = (JB.TRAIN || []).filter(function (s) { return s.id === x[1]; })[0]; if (!t) return null; var r = load("jb_train", {})[t.id]; return { href: "#/train/" + t.id, title: "Тренажер: " + t.title, meta: "діалог · 3–5 хв", ok: r != null && r >= 60 }; }
     if (x[0] === "exam") { var e = cat(x[1]); if (!e) return null; return { href: "#/c/" + e.id + "/exam", title: "Іспит: " + e.title, meta: (CFG.EXAM_SIZE || 12) + " питань", ok: examPassed(e) }; }
     var c = cat(x[0]); if (!c) return null; var l = c.lessons.filter(function (y) { return y.id === x[1]; })[0]; if (!l) return null;
     return { href: "#/c/" + c.id + "/l/" + l.id, title: noEmoji(l.title).replace(/^\d+\.\s*/, ""), meta: c.title + " · " + l.minutes + " хв + тест", ok: passed(c.id, l.id) };
   }
-  function onbPct() { var n = 0, d = 0; ONB.forEach(function (g) { g.items.forEach(function (x) { var it = onbItem(x); if (!it) return; n++; if (it.ok) d++; }); }); var mt = load("jb_mentor", {}); n += MENTOR.length; d += MENTOR.filter(function (m) { return mt[m[0]]; }).length; return n ? Math.round(d / n * 100) : 0; }
+  function onbPct() { var n = 0, d = 0; PLAN().forEach(function (g) { g.items.forEach(function (x) { var it = onbItem(x); if (!it) return; n++; if (it.ok) d++; }); }); var mt = load("jb_mentor", {}); n += MENT().length; d += MENT().filter(function (m) { return mt[m[0]]; }).length; return n ? Math.round(d / n * 100) : 0; }
   function viewOnboard() {
     var mt = load("jb_mentor", {}), cur = false;
-    var h = '<p class="eyebrow">Адаптація</p><h1>План новачка</h1><p class="sub">Перший тиждень у JustBuy: щодня 25–60 хвилин між клієнтами. Наприкінці наставник перевіряє навички в залі. Виконано ' + onbPct() + "%.</p>";
-    ONB.forEach(function (g, gi) {
+    var h = '<p class="eyebrow">Адаптація</p><h1>План новачка' + (isCall() ? ": кол-центр" : ": магазин") + '</h1><p class="sub">Перший тиждень у JustBuy: щодня 20–60 хвилин між ' + (isCall() ? "дзвінками" : "клієнтами") + ". Наприкінці наставник перевіряє навички " + (isCall() ? "на дзвінках і в чатах" : "в залі") + ". Виконано " + onbPct() + "%.</p>";
+    PLAN().forEach(function (g, gi) {
       var its = g.items.map(onbItem).filter(Boolean), dn = its.filter(function (x) { return x.ok; }).length, all = dn === its.length, open = !all && !cur;
       if (open) cur = true;
       h += '<details class="sect onb"' + (open ? " open" : "") + '><summary><span class="ic' + (all ? " ok" : "") + '">' + (all ? ic("check", 20) : "<b>" + (gi + 1) + "</b>") + '</span><span class="t"><b>' + esc(g.t) + "</b><span>" + esc(g.d) + " · " + dn + " з " + its.length + '</span></span><span class="chev">' + ic("next", 16) + '</span></summary><div class="in"><div class="list" style="margin:0">';
       its.forEach(function (x) { h += '<a class="row" href="' + x.href + '"><span class="ck' + (x.ok ? " on" : "") + '">' + (x.ok ? ic("check", 14) : "") + '</span><span class="t"><b>' + esc(x.title) + "</b><span>" + esc(x.meta) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>"; });
       h += "</div></div></details>";
     });
-    h += '<h2>Чек-лист наставника</h2><p class="sub">Наставник відмічає на телефоні новачка, коли бачив це в залі. Відмітка йде керівнику.</p><div class="search" style="margin:0 0 12px"><input id="mn" placeholder="Ім\'я наставника" aria-label="Ім\'я наставника" value="' + esc(load("jb_mentor_name", "")) + '"></div><div class="list">';
-    MENTOR.forEach(function (m) { var on = mt[m[0]]; h += '<label class="row mchk"><input type="checkbox" data-m="' + m[0] + '"' + (on ? " checked" : "") + '><span class="t"><b>' + esc(m[1]) + "</b>" + (on ? "<span>" + esc(on) + "</span>" : "") + "</span></label>"; });
+    h += '<h2>Чек-лист наставника</h2><p class="sub">Наставник відмічає на телефоні новачка, коли бачив це ' + (isCall() ? "на дзвінку чи в чаті" : "в залі") + '. Відмітка йде керівнику.</p><div class="search" style="margin:0 0 12px"><input id="mn" placeholder="Ім\'я наставника" aria-label="Ім\'я наставника" value="' + esc(load("jb_mentor_name", "")) + '"></div><div class="list">';
+    MENT().forEach(function (m) { var on = mt[m[0]]; h += '<label class="row mchk"><input type="checkbox" data-m="' + m[0] + '"' + (on ? " checked" : "") + '><span class="t"><b>' + esc(m[1]) + "</b>" + (on ? "<span>" + esc(on) + "</span>" : "") + "</span></label>"; });
     h += "</div>";
     shell("План новачка", true, h);
     $app.querySelectorAll("[data-m]").forEach(function (b) {
@@ -900,7 +924,7 @@
         var nm = document.getElementById("mn").value.trim(), k = b.getAttribute("data-m"), m = load("jb_mentor", {});
         if (b.checked && !nm) { b.checked = false; toast("Спершу впиши ім'я наставника"); document.getElementById("mn").focus(); return; }
         save("jb_mentor_name", nm);
-        if (b.checked) { m[k] = "Підтвердив " + nm + ", " + new Date().toLocaleDateString("uk-UA"); var it = MENTOR.filter(function (x) { return x[0] === k; })[0]; if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "onboard", catTitle: "Адаптація: чек-лист наставника", test: k, testTitle: it[1] + " (наставник: " + nm + ")", score: 1, max: 1, pct: 100 }).catch(function () {}); }
+        if (b.checked) { m[k] = "Підтвердив " + nm + ", " + new Date().toLocaleDateString("uk-UA"); var it = MENT().filter(function (x) { return x[0] === k; })[0]; if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "onboard", catTitle: "Адаптація: чек-лист наставника", test: k, testTitle: it[1] + " (наставник: " + nm + ")", score: 1, max: 1, pct: 100 }).catch(function () {}); }
         else delete m[k];
         save("jb_mentor", m); viewOnboard();
       };
@@ -980,7 +1004,7 @@
       r.staff.sort(function (a, b) { return b.lessons - a.lessons; }).forEach(function (u) {
         var days = dd(u), p = Math.round(u.lessons / Math.max(nLessons, 1) * 100);
         var kpi = kc.length && u.kpi ? '<span class="tk">' + kc.map(function (k, n) { return esc(k) + ": " + esc(u.kpi[n] == null || u.kpi[n] === "" ? "—" : u.kpi[n]); }).join(" · ") + "</span>" : "";
-        x += '<div class="row tm"><span class="avatar sm">' + esc(initials({ first: u.name.split(" ")[0], last: u.name.split(" ")[1] || "" })) + '</span><span class="t"><b>' + esc(u.name) + "</b><span>" + esc(u.role || "") + " · " + u.lessons + " уроків · іспитів " + u.exams + " · тренажер " + u.trainer + " · навички в залі " + u.mentor + "/" + MENTOR.length + "</span>" + kpi + '<div class="bar"><i style="width:' + Math.max(p, u.lessons ? 2 : 0) + '%"></i></div></span><span class="tl' + (days == null || days > 7 ? " late" : "") + '">' + (days == null ? "не почав" : days === 0 ? "сьогодні" : days + " дн.") + "</span></div>";
+        x += '<div class="row tm"><span class="avatar sm">' + esc(initials({ first: u.name.split(" ")[0], last: u.name.split(" ")[1] || "" })) + '</span><span class="t"><b>' + esc(u.name) + "</b><span>" + esc(u.role || "") + " · " + u.lessons + " уроків · іспитів " + u.exams + " · тренажер " + u.trainer + " · навички " + u.mentor + "/" + MENTOR.length + "</span>" + kpi + '<div class="bar"><i style="width:' + Math.max(p, u.lessons ? 2 : 0) + '%"></i></div></span><span class="tl' + (days == null || days > 7 ? " late" : "") + '">' + (days == null ? "не почав" : days === 0 ? "сьогодні" : days + " дн.") + "</span></div>";
       });
       x += "</div>";
       if (!kc.length) x += '<div class="note ex">Щоб бачити KPI поруч із навчанням, заповни аркуш «KPI» у таблиці: ID співробітника, місяць, далі показники (ТО, АСС %, Сервіси %, ДПТ, КОП). Колонки підтягнуться самі.</div>';

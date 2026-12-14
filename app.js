@@ -55,6 +55,42 @@
   if (user && !user.first) user = null; // старий формат входу
   function fullName(u) { return (u.first + " " + u.last).trim(); }
   var results = load(LS_RES, {});
+  var PASS = function () { return CFG.PASS_PERCENT || 80; };
+
+  /* ---------- ролі і видимість ---------- */
+  function role() { return (user && user.role) || ""; }
+  function isLead() { return /керівн|директор|адмін|власник|менеджер магаз/i.test(role()); }
+  function canSee(c) {
+    if (!c || !c.draft) return true;
+    if (isLead()) return true;
+    if (c.id === "sm") return /сервіс/i.test(role());
+    if (c.id === "sklad") return /склад|комірник|товарознав/i.test(role());
+    return false;
+  }
+  function VCATS() { return CATS.filter(canSee); }
+  function passed(cid, tid) { var r = results[bestKey(cid, tid)]; return r != null && r >= PASS(); }
+
+  /* ---------- інтервальне повторення ---------- */
+  var LS_SRS = "jb_srs", srs = load(LS_SRS, {}), GAPS = [1, 3, 7, 14, 30];
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function qkey(cid, q) { return cid + "|" + hash(q.q); }
+  function dayN() { return Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5); }
+  function srsMark(k, ok) {
+    var e = srs[k];
+    if (!ok) srs[k] = { b: 0, d: dayN() + 1 };
+    else if (e) { e.b++; if (e.b >= GAPS.length) delete srs[k]; else e.d = dayN() + GAPS[e.b]; }
+    save(LS_SRS, srs);
+  }
+  var QMAP = null;
+  function qmap() { if (QMAP) return QMAP; QMAP = {}; CATS.forEach(function (c) { c.lessons.forEach(function (l) { l.quiz.forEach(function (q) { QMAP[qkey(c.id, q)] = { c: c, l: l, q: q }; }); }); }); return QMAP; }
+  function dueKeys() { var m = qmap(), t = dayN(); return Object.keys(srs).filter(function (k) { return srs[k].d <= t && m[k] && canSee(m[k].c); }); }
+  function seeded(a, seed) { a = a.slice(); var x = seed || 1; for (var i = a.length - 1; i > 0; i--) { x = (x * 9301 + 49297) % 233280; var j = Math.floor(x / 233280 * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function dailyQs() {
+    var pool = [], m = qmap();
+    Object.keys(m).forEach(function (k) { var x = m[k]; if (canSee(x.c) && passed(x.c.id, x.l.id)) pool.push(k); });
+    if (pool.length < 3) pool = Object.keys(m).filter(function (k) { return m[k].c.id === "basics" && m[k].c.lessons.indexOf(m[k].l) < 3; });
+    return seeded(pool.sort(), dayN()).slice(0, 3);
+  }
 
   function api(params) {
     if (!CFG.API_URL) return Promise.resolve({ ok: true, demo: true });
@@ -83,11 +119,25 @@
     var bk = document.getElementById("bk0");
     if (bk) bk.onclick = function () { if (NAV > 1) history.back(); else go(parentOf(location.hash)); };
     var t = $app.querySelector(".tab.on"); if (t && t.scrollIntoView) t.scrollIntoView({ inline: "center", block: "nearest" });
+    var tb = $app.querySelector(".tabs");
+    if (tb) { var fade = function () { tb.classList.toggle("fl", tb.scrollLeft > 4); tb.classList.toggle("fr", tb.scrollLeft + tb.clientWidth < tb.scrollWidth - 4); }; tb.addEventListener("scroll", fade, { passive: true }); setTimeout(fade, 60); }
+    $app.querySelectorAll("figure.fig").forEach(function (f) { f.setAttribute("tabindex", "0"); f.setAttribute("role", "button"); f.setAttribute("aria-label", "Збільшити схему"); f.onclick = function () { figZoom(f); }; f.onkeydown = function (e) { if (e.key === "Enter") figZoom(f); }; });
     document.title = (title ? title + " · " : "") + "Академія JustBuy";
   }
+  function figZoom(f) {
+    var svg = f.querySelector("svg"); if (!svg) return;
+    var d = document.createElement("div"); d.className = "figz";
+    d.innerHTML = '<div class="figz-bar"><span>' + esc((f.querySelector("figcaption") || {}).textContent || "Схема") + '</span><button aria-label="Закрити">' + ic("x", 20) + '</button></div><div class="figz-in">' + svg.outerHTML + "</div>";
+    function close() { d.remove(); document.removeEventListener("keydown", onk); document.body.style.overflow = ""; }
+    function onk(e) { if (e.key === "Escape") close(); }
+    d.querySelector("button").onclick = close; document.addEventListener("keydown", onk);
+    document.body.appendChild(d); document.body.style.overflow = "hidden"; d.querySelector("button").focus();
+  }
+  var IMG_PH = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#F2F2F5"/><path d="M20 42l8-10 6 7 4-5 6 8z" fill="#C7C7CC"/><circle cx="26" cy="24" r="4" fill="#C7C7CC"/></svg>');
+  document.addEventListener("error", function (e) { var t = e.target; if (t && t.tagName === "IMG" && !t.getAttribute("data-ph")) { t.setAttribute("data-ph", "1"); t.src = IMG_PH; } }, true);
   var NAV = 0;
   window.addEventListener("hashchange", function () { NAV++; });
-  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "st") return p.length > 1 && p[1] ? "#/st" : "#/"; if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; return "#/"; }
+  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "st") return p.length > 1 && p[1] ? "#/st" : "#/"; if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; if (p[0] === "train" && p[1]) return "#/train"; return "#/"; }
   function topnav() {
     var h = location.hash || "#/", s = h.indexOf("#/search") === 0, m = h.indexOf("#/me") === 0;
     return '<nav class="topnav"><a class="' + (!s && !m ? "on" : "") + '" href="#/">Головна</a><a class="' + (s ? "on" : "") + '" href="#/search/">' + ic("search", 16) + 'Пошук</a><a class="' + (m ? "on" : "") + '" href="#/me">Мій прогрес</a></nav>';
@@ -148,7 +198,7 @@
       '<div class="logo">' + window.JB_LOGO + '</div><h1>Реєстрація</h1><p>Керівник підтвердить доступ.</p>' +
       '<input id="rf" placeholder="Ім\'я" autocomplete="given-name">' +
       '<input id="rl" placeholder="Прізвище" autocomplete="family-name">' +
-      '<select id="rr"><option value="">Посада</option><option>Продавець</option><option>Оператор кол-центру</option><option>Інше</option></select>' +
+      '<select id="rr"><option value="">Посада</option><option>Продавець</option><option>Оператор кол-центру</option><option>Сервіс-менеджер</option><option>Склад</option><option>Керівник</option><option>Інше</option></select>' +
       '<input id="rp" placeholder="Придумай PIN (4 цифри)" inputmode="numeric" maxlength="4" type="password">' +
       '<input id="rp2" placeholder="Повтори PIN" inputmode="numeric" maxlength="4" type="password">' +
       '<div class="err" id="re"></div><button class="btn block" id="rb">Надіслати заявку</button>' +
@@ -198,11 +248,11 @@
   ];
   var SOON_SPACES = [{ title: "Звіти і цілі", sub: "Плани, прогрес і показники магазину", icon: "chart" }];
   function spaceOf(id) { for (var i = 0; i < SPACES.length; i++) { if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
-  function spaceCats(s) { var r = []; s.groups.forEach(function (g) { g[1].forEach(function (id) { var c = cat(id); if (c) r.push(c); }); }); return r; }
+  function spaceCats(s) { var r = []; s.groups.forEach(function (g) { g[1].forEach(function (id) { var c = cat(id); if (c && canSee(c)) r.push(c); }); }); return r; }
   function groupsHtml(groups) {
     var h = "";
     groups.forEach(function (g) {
-      var cs = g[1].map(cat).filter(Boolean), soon = g[2] || [];
+      var cs = g[1].map(cat).filter(function (c) { return c && canSee(c); }), soon = g[2] || [];
       if (!cs.length && !soon.length) return;
       h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + soon.map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
     });
@@ -210,11 +260,13 @@
   }
   function viewSpace(id) {
     var s = SPACES.filter(function (x) { return x.id === id; })[0]; if (!s) return viewHome();
-    var h = '<div class="hello"><p class="eyebrow">Розділ</p><h1>' + esc(s.title) + '</h1><p class="sub">' + esc(s.sub) + "</p></div>" + groupsHtml(s.groups);
+    var h = '<div class="hello"><p class="eyebrow">Розділ</p><h1>' + esc(s.title) + '</h1><p class="sub">' + esc(s.sub) + "</p></div>";
+    if (id === "learn") h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
+    h += groupsHtml(s.groups);
     if (id === "learn") {
       var used = {}; s.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); });
       SPACES.forEach(function (o) { o.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); }); });
-      var rest = CATS.filter(function (c) { return !used[c.id]; });
+      var rest = VCATS().filter(function (c) { return !used[c.id]; });
       if (rest.length) h += groupsHtml([["Інше", rest.map(function (c) { return c.id; })]]);
     }
     shell(s.title, true, h);
@@ -224,31 +276,46 @@
     var p = catProgress(c);
     return '<a class="tile" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 24) + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + (c.draft ? ' · <span class="draft">Чернетка</span>' : "") + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta' + (p ? "" : " go") + '">' + (p ? (examPassed(c) ? "Іспит складено" : "Пройдено " + p + "%") : "Почати") + "</span></a>";
   }
+  function practiceTiles() {
+    var tr = load("jb_train", {}), T = JB.TRAIN || [], td = T.filter(function (x) { return tr[x.id] != null; }).length, due = dueKeys().length;
+    return '<a class="tile" href="#/train"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер діалогів</b><span class="meta">' + T.length + " ситуацій з клієнтом</span>" + '<div class="bar"><i style="width:' + (T.length ? Math.round(td / T.length * 100) : 0) + '%"></i></div><span class="meta' + (td ? "" : " go") + '">' + (td ? "Пройдено " + td + " з " + T.length : "Почати") + "</span></a>" +
+      '<a class="tile" href="#/review"><span class="ic">' + ic("target", 24) + '</span><b>Повторення</b><span class="meta">' + (due ? due + " питань чекають" : "3 питання дня") + '</span><div class="bar"><i style="width:0"></i></div><span class="meta go">1–2 хв</span></a>' +
+      '<a class="tile" href="#/onboard"><span class="ic">' + ic("check", 24) + '</span><b>План новачка</b><span class="meta">Перший день і тиждень, чек-лист наставника</span><div class="bar"><i style="width:' + onbPct() + '%"></i></div><span class="meta' + (onbPct() ? "" : " go") + '">' + (onbPct() ? "Виконано " + onbPct() + "%" : "Відкрити") + "</span></a>";
+  }
+  function totals(cs) { var done = 0, total = 0; cs.forEach(function (c) { c.lessons.forEach(function (l) { total++; if (passed(c.id, l.id)) done++; }); }); return { done: done, total: total, pct: total ? Math.round(done / total * 100) : 0 }; }
+  function tema(n) { return n + " " + (n % 10 === 1 && n % 100 !== 11 ? "тема" : [2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? "теми" : "тем"); }
   function viewHome() {
-    var h = '<div class="hello"><p class="eyebrow">' + new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" }) + "</p><h1>Привіт, " + esc(user.first) + '</h1><p class="sub">Вчись між клієнтами, повертайся як до шпаргалки, складай іспити.</p></div>';
+    var T = totals(VCATS()), fresh = T.done < 5 && !isLead();
+    var h = '<div class="hello"><p class="eyebrow">' + new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" }) + "</p><h1>Привіт, " + esc(user.first) + '</h1><p class="sub">' + (fresh ? "Почни з плану новачка: перший день займе близько години." : "Вчись між клієнтами, повертайся як до шпаргалки, складай іспити.") + "</p></div>";
     h += '<div class="search">' + ic("search", 20) + '<input id="sq" type="search" aria-label="Пошук" placeholder="Пошук: «котел», «розстрочка», «DELTA 3»" autocomplete="off"></div>';
-    var last = load("jb_last", null), lc = last && cat(last.c), ll = lc && lc.lessons.filter(function (l) { return l.id === last.l; })[0];
-    var done = 0, total = 0; CATS.forEach(function (c) { c.lessons.forEach(function (l) { total++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= (CFG.PASS_PERCENT || 80)) done++; }); });
-    if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(ll.title) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
-    h += '<div class="stats"><div><b>' + done + "</b>уроків складено з " + total + '</div><div><b>' + streak() + "</b>днів поспіль</div><div><b>" + CATS.filter(examPassed).length + "</b>іспитів складено</div></div>";
+    var last = load("jb_last", null), lc = last && cat(last.c), ll = lc && canSee(lc) && lc.lessons.filter(function (l) { return l.id === last.l; })[0];
+    if (fresh && !ll) h += '<a class="hero-card" href="#/onboard"><span class="t"><small>Старт · близько 60 хвилин</small><b>Перший день у JustBuy</b></span><span class="go">' + ic("next", 22) + "</span></a>";
+    else if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(noEmoji(ll.title)) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
+    var due = dueKeys().length, dd = load("jb_daily", "") === String(dayN());
+    h += '<a class="daily" href="#/review"><span class="ic">' + ic("target", 22) + '</span><span class="t"><b>' + (due ? "Повторення: " + due + " " + (due === 1 ? "питання" : due < 5 ? "питання" : "питань") : dd ? "Питання дня пройдено" : "3 питання дня") + "</b><span>" + (due ? "Питання, де ти помилявся. Повтори, щоб не забути" : dd ? "Завтра будуть нові. Можна пройти ще раз" : "1 хвилина, щоб тримати знання свіжими") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
+    if (!fresh) h += '<div class="stats"><div><b>' + T.pct + "%</b>навчання пройдено</div><div><b>" + streak() + "</b>днів поспіль</div><div><b>" + VCATS().filter(examPassed).length + "</b>іспитів складено</div></div>";
+    if (isLead()) h += '<a class="space lead" href="#/team"><span class="ic">' + ic("chart", 26) + '</span><span class="t"><b>Команда</b><span>Хто як навчається, найважчі питання, KPI і що оновити в контенті</span><small>Для керівника</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
+    var path = ["basics", "sales", "phones", "stations"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
+    var pathHtml = '<div class="group"><h2>Твій шлях новачка' + (pathT.pct ? ' <span class="pct">' + pathT.pct + "%</span>" : "") + '</h2><p class="sub">Спочатку стандарти і навички продажу, далі головні категорії магазину.</p><div class="path">';
+    path.forEach(function (c, i) {
+      var p = catProgress(c), ok = examPassed(c) || p === 100, cls = ok ? " done" : !curSet ? " cur" : "";
+      if (!ok && !curSet) curSet = true;
+      pathHtml += '<a class="step' + cls + '" href="#/c/' + c.id + '"><span class="n">' + (ok ? ic("check", 16) : i + 1) + "</span><b>" + esc(c.title) + "</b><span>" + (ok ? "Готово" : (["День 1", "День 1–2", "Тиждень 1", "Тиждень 1"][i] || "") + " · " + (p ? "пройдено " + p + "%" : uroky(c.lessons.length))) + '</span><div class="bar"><i style="width:' + p + '%"></i></div></a>';
+    });
+    pathHtml += "</div></div>";
+    var pathDone = path.every(function (c) { return examPassed(c) || catProgress(c) === 100; });
+    if (!pathDone) h += pathHtml;
     h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
     if (user.checker) h += '<a class="space st-space" href="#/st"><span class="ic">' + ic("check", 26) + '</span><span class="t"><b>Стандарти</b><span>Чек-листи керівника: перевірка продавців і магазину, прогрес</span><small>' + (STD.lists || []).length + ' чек-листи</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     SPACES.forEach(function (s) {
-      var cs = spaceCats(s), tot = 0, dn = 0;
-      cs.forEach(function (c) { c.lessons.forEach(function (l) { tot++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= (CFG.PASS_PERCENT || 80)) dn++; }); });
-      var p = tot ? Math.round(dn / tot * 100) : 0;
-      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + cs.length + " " + (cs.length % 10 === 1 && cs.length % 100 !== 11 ? "тема" : [2, 3, 4].indexOf(cs.length % 10) >= 0 && [12, 13, 14].indexOf(cs.length % 100) < 0 ? "теми" : "тем") + " · " + tot + " уроків" + (p ? " · " + p + "%" : "") + '</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
+      var cs = spaceCats(s); if (!cs.length && s.id !== "docs") return;
+      var st = totals(cs);
+      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (st.pct ? "Пройдено " + st.pct + "% · " : "") + tema(cs.length) + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
     });
     SOON_SPACES.forEach(function (s) { h += '<div class="space soon"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + "</span><small>Скоро</small></span></div>"; });
     h += "</div></div>";
-    var path = ["basics", "sales", "phones", "stations"].map(cat).filter(Boolean), curSet = false;
-    h += '<div class="group"><h2>Твій шлях новачка</h2><p class="sub">Спочатку стандарти і навички продажу, далі головні категорії магазину.</p><div class="path">';
-    path.forEach(function (c, i) {
-      var ok = examPassed(c) || catProgress(c) === 100, cls = ok ? " done" : !curSet ? " cur" : "";
-      if (!ok && !curSet) curSet = true;
-      h += '<a class="step' + cls + '" href="#/c/' + c.id + '"><span class="n">' + (ok ? ic("check", 16) : i + 1) + "</span><b>" + esc(c.title) + "</b><span>" + (ok ? "Готово" : (["День 1", "День 1–2", "Тиждень 1", "Тиждень 1"][i] || "") + " · " + uroky(c.lessons.length)) + "</span></a>";
-    });
-    h += "</div></div>";
+    h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
+    if (pathDone) h += pathHtml;
     shell("", false, h);
     var sq = document.getElementById("sq");
     sq.onkeydown = function (e) { if (e.key === "Enter" && sq.value.trim()) go("#/search/" + encodeURIComponent(sq.value.trim())); };
@@ -257,16 +324,23 @@
   function uroky(n) { var m10 = n % 10, m100 = n % 100; return n + (m10 === 1 && m100 !== 11 ? " урок" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? " уроки" : " уроків"); }
 
   /* ---------- category ---------- */
-  var TABS = [["learn", "Уроки"], ["sku", "Моделі"], ["calc", "Калькулятор"], ["dict", "Словник"], ["cheat", "Шпаргалка"], ["obj", "Заперечення"], ["exam", "Іспит"]];
+  var TABS = [["learn", "Уроки"], ["cheat", "Швидкі відповіді"], ["sku", "Моделі"], ["calc", "Калькулятор"], ["obj", "Заперечення"], ["dict", "Словник"], ["exam", "Іспит"]];
   function tabs(c, on) {
-    return '<div class="tabs">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators") && (t[0] !== "sku" || (c.sku && c.sku.length)); }).map(function (t) {
+    return '<div class="tabs" role="navigation" aria-label="Розділи теми">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators") && (t[0] !== "sku" || (c.sku && c.sku.length)) && (t[0] !== "cheat" || (c.cheats && c.cheats.length)) && (t[0] !== "obj" || (c.objections && c.objections.length)); }).map(function (t) {
       return '<button class="tab' + (t[0] === on ? " on" : "") + '"' + (t[0] === on ? ' aria-current="page"' : "") + ' onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
     }).join("") + "</div>";
   }
 
   function viewLearn(c) {
     var sp = spaceOf(c.id);
+    var p = catProgress(c);
     var h = tabs(c, "learn") + '<p class="eyebrow" style="margin-top:24px"><a href="#/s/' + sp.id + '" style="color:inherit">' + esc(sp.title) + "</a></p><h1 style=\"margin-top:0\">" + esc(c.title) + '</h1>' + (c.draft ? '<p><span class="draft">Чернетка · в розробці</span></p>' : "") + '<p class="sub">' + esc(c.intro) + "</p>";
+    h += '<div class="qa">' + (c.cheats && c.cheats.length ? '<a class="qa-b" href="#/c/' + c.id + '/cheat">' + ic("chat", 18) + "<span><b>Швидкі відповіді</b>" + c.cheats.length + " коротких відповідей клієнту</span></a>" : "") +
+      (c.sku && c.sku.length > 1 ? '<a class="qa-b" href="#/c/' + c.id + '/cmp">' + ic("scale", 18) + "<span><b>Порівняти моделі</b>Дві моделі поруч</span></a>" : "") +
+      (c.id === "stations" || c.id === "generators" ? '<a class="qa-b" href="#/c/' + c.id + '/calc">' + ic("target", 18) + "<span><b>Калькулятор</b>Підбір під прилади клієнта</span></a>" : "") +
+      (c.objections && c.objections.length ? '<a class="qa-b" href="#/c/' + c.id + '/obj">' + ic("alert", 18) + "<span><b>Заперечення</b>" + c.objections.length + " готових відповідей</span></a>" : "") + "</div>";
+    var mins = c.lessons.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
+    h += '<div class="prog"><span>' + (p ? "Пройдено " + p + "%" : uroky(c.lessons.length) + " · близько " + Math.round(mins / 5) * 5 + " хв") + '</span><div class="bar"><i style="width:' + p + '%"></i></div></div>';
     h += '<div class="list">';
     c.lessons.forEach(function (l) {
       var r = results[bestKey(c.id, l.id)];
@@ -389,14 +463,15 @@
   }
 
   /* ---------- quiz ---------- */
-  function runQuiz(c, testId, title, questions) {
-    var qs = shuffle(questions).map(function (q) {
+  function runQuiz(c, testId, title, questions, review) {
+    var qs = (review ? questions : shuffle(questions)).map(function (q) {
       var idx = shuffle(q.a.map(function (_, j) { return j; }));
-      return { q: q.q, a: idx.map(function (j) { return q.a[j]; }), c: idx.indexOf(q.c), why: q.why };
-    }), i = 0, right = 0, answered = false;
+      return { q: q.q, a: idx.map(function (j) { return q.a[j]; }), c: idx.indexOf(q.c), why: q.why, k: qkey(q._c || c.id, q), from: q._from };
+    }), i = 0, right = 0, answered = false, wrong = [];
+    function head() { return c ? tabs(c, testId === "exam" ? "exam" : "learn") : ""; }
     function draw() {
       var q = qs[i];
-      var h = tabs(c, testId === "exam" ? "exam" : "learn") + "<h1>" + esc(title) + '</h1><div class="card"><div class="progress">Питання ' + (i + 1) + " з " + qs.length + '</div><div class="qbar"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div><div class="q">' + esc(q.q) + "</div>";
+      var h = head() + "<h1>" + esc(title) + '</h1><div class="card"><div class="progress">Питання ' + (i + 1) + " з " + qs.length + (q.from ? " · " + esc(q.from) : "") + '</div><div class="qbar"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div><div class="q">' + esc(q.q) + "</div>";
       q.a.forEach(function (a, k) { h += '<button class="opt" data-k="' + k + '">' + esc(a) + "</button>"; });
       h += '<div id="wh"></div></div>';
       shell(title, true, h);
@@ -406,7 +481,8 @@
           if (answered) return; answered = true;
           var k = +b.getAttribute("data-k");
           $app.querySelectorAll(".opt").forEach(function (o) { var ok = +o.getAttribute("data-k") === q.c; if (ok) o.classList.add("right"); });
-          if (k === q.c) right++; else b.classList.add("wrong");
+          if (k === q.c) right++; else { b.classList.add("wrong"); wrong.push(q); }
+          srsMark(q.k, k === q.c);
           var last = i === qs.length - 1;
           document.getElementById("wh").innerHTML = '<div class="why">' + (k === q.c ? '<b class="ok">Правильно.</b> ' : '<b class="no">Не зовсім.</b> ') + esc(q.why) + '</div><button class="btn block" id="nx">' + (last ? "Результат" : "Далі") + "</button>";
           document.getElementById("nx").onclick = function () { if (last) finish(); else { i++; draw(); } };
@@ -416,6 +492,13 @@
     function finish() {
       markActive();
       var pct = Math.round(right / qs.length * 100);
+      if (review) {
+        save("jb_daily", String(dayN()));
+        var hr = "<h1>" + esc(title) + '</h1><div class="card" style="text-align:center"><div class="score">' + right + " / " + qs.length + "</div><p>" + (wrong.length ? "Питання з помилками повернуться завтра. Так знання закріплюються." : "Усе правильно. Наступне повторення через кілька днів.") + "</p></div>";
+        if (wrong.length) hr += '<h2>Перечитай</h2><div class="list">' + wrong.map(function (q) { var x = qmap()[q.k]; return x ? '<a class="row" href="#/c/' + x.c.id + "/l/" + x.l.id + '"><span class="t"><b>' + esc(noEmoji(x.l.title)) + "</b><span>" + esc(x.c.title) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : ""; }).join("") + "</div>";
+        hr += '<div class="btns">' + (dueKeys().length ? '<a class="btn" href="#/review">Ще повторення</a>' : "") + '<a class="btn ghost" href="#/">На головну</a></div>';
+        shell(title, true, hr); return;
+      }
       var pass = pct >= (CFG.PASS_PERCENT || 80);
       var k = bestKey(c.id, testId);
       if (results[k] == null || pct > results[k]) { results[k] = pct; save(LS_RES, results); }
@@ -426,7 +509,7 @@
       shell(title, true, h);
       document.getElementById("rt").onclick = function () { runQuiz(c, testId, title, questions); };
       if (CFG.API_URL) {
-        api({ action: "result", id: user.id, pin: user.pin, cat: c.id, catTitle: c.title, test: testId, testTitle: title, score: right, max: qs.length, pct: pct })
+        api({ action: "result", id: user.id, pin: user.pin, cat: c.id, catTitle: c.title, test: testId, testTitle: title, score: right, max: qs.length, pct: pct, wrong: wrong.slice(0, 6).map(function (q) { return q.k + "~" + q.q.slice(0, 70); }).join("\n") })
           .then(function (r) { document.getElementById("sv").textContent = r.ok ? "Результат збережено" : "Не вдалось зберегти: " + (r.error || ""); })
           .catch(function () { document.getElementById("sv").textContent = "Немає зв'язку, результат збережено лише на пристрої"; });
       }
@@ -446,8 +529,9 @@
     if (!segs.some(function (g) { return g[0] === skuFilter; })) skuFilter = "all";
     var order = c.segments ? c.segments.map(function (g) { return g[0]; }) : [];
     var list = c.sku.filter(function (s) { return skuFilter === "all" || segOf(c, s) === skuFilter; }).sort(function (a, b) { return (order.indexOf(a.seg) - order.indexOf(b.seg)) || (a.rank||99) - (b.rank||99); });
-    var h = tabs(c, "sku") + '<h1>Топ SKU</h1><p class="sub">Порядок за популярністю на Hotline; «Асортимент JB» означає модель, якої немає в топі Hotline, але вона є в нас. Усі моделі є на justbuy.com.ua. Ціну й наявність дивись на сайті.</p>';
+    var h = tabs(c, "sku") + '<h1>Моделі</h1><p class="sub">Порядок за популярністю на Hotline; «Асортимент JB» означає модель, якої немає в топі Hotline, але вона є в нас. Усі моделі є на justbuy.com.ua. Ціну й наявність дивись на сайті.</p>';
     h += '<div class="chips">' + segs.map(function (s) { return '<button class="chip' + (skuFilter === s[0] ? " on" : "") + '" data-f="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>";
+    if (c.sku.length > 1) h += '<a class="btn ghost" href="#/c/' + c.id + '/cmp" style="margin-top:4px">' + ic("scale", 18) + " Порівняти дві моделі</a>";
     h += '<div class="list">';
     list.forEach(function (s) {
       h += '<button class="row sku" onclick="location.hash=\'#/c/' + c.id + "/s/" + s.id + '\'"><img loading="lazy" src="' + esc(s.img) + '" alt=""><span class="t"><span class="rank">' + (s.rank ? '#' + s.rank : 'Асортимент JB ·') + (c.segments ? " " + esc(segLabel(c, s)) : "") + "</span><b>" + esc(s.name) + "</b><span>" + esc(skuLine(s)) + "</span></span></button>";
@@ -457,25 +541,38 @@
     $app.querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { skuFilter = b.getAttribute("data-f"); viewSku(c); }; });
   }
   function yn(v) { return v === true ? "є" : v === false ? "немає" : "уточнюй"; }
+  function specRows(s) {
+    if (s.facts) return s.facts;
+    var p = s.spec || {};
+    if (p.nom != null) return [["Потужність", String(p.nom).replace(".", ",") + " / " + String(p.max).replace(".", ",") + " кВт"], ["Тип", (p.inv ? "Інверторний" : "Класичний")], ["Пальне", p.fuel], ["Фази", String(p.ph || 1)], ["Шум", p.db ? p.db + " дБ" : "—"], ["Вага", p.kg ? String(p.kg).replace(".", ",") + " кг" : "—"]];
+    return [["Ємність", fmt(p.cap) + " Вт·год"], ["Потужність", fmt(p.power) + " Вт"], ["Пік", p.peak ? fmt(p.peak) + " Вт" : "—"], ["Вага", String(p.kg).replace(".", ",") + " кг"], ["Розетки 230 В", String(p.ac)], ["USB-C / USB-A", p.usbc + " / " + p.usba], ["Зарядка від мережі", String(p.charge)], ["Сонячний вхід", p.solar ? p.solar + " Вт" : "—"], ["Цикли", String(p.cycles || "—")], ["ДБЖ", yn(p.ups)], ["Дод. батарея", yn(p.expand)], ["Роутер 15 Вт", "≈ " + fmt(p.cap * 0.85 / 15) + " год"]];
+  }
+  var CMP = {};
+  function viewCmp(c) {
+    var L = c.sku; if (!L || L.length < 2) return viewSku(c);
+    var st = CMP[c.id] || (CMP[c.id] = { a: L[0].id, b: L[1].id });
+    var A = L.filter(function (x) { return x.id === st.a; })[0] || L[0], B = L.filter(function (x) { return x.id === st.b; })[0] || L[1];
+    function sel(k, cur) { return '<select data-k="' + k + '" aria-label="Модель ' + (k === "a" ? 1 : 2) + '">' + L.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === cur.id ? " selected" : "") + ">" + esc(s.name) + "</option>"; }).join("") + "</select>"; }
+    var ra = specRows(A), rb = specRows(B), labels = [];
+    ra.concat(rb).forEach(function (r) { if (labels.indexOf(r[0]) < 0) labels.push(r[0]); });
+    function val(rows, l) { var r = rows.filter(function (x) { return x[0] === l; })[0]; return r ? r[1] : "—"; }
+    var h = tabs(c, "sku") + '<h1>Порівняння</h1><p class="sub">Обери дві моделі: різниця підсвічена.</p><div class="cmp-sel">' + sel("a", A) + sel("b", B) + "</div>";
+    h += '<div class="cmp"><div class="cmp-h"><span></span><a href="#/c/' + c.id + "/s/" + A.id + '"><img src="' + esc(A.img) + '" alt=""><b>' + esc(A.name) + '</b></a><a href="#/c/' + c.id + "/s/" + B.id + '"><img src="' + esc(B.img) + '" alt=""><b>' + esc(B.name) + "</b></a></div>";
+    labels.forEach(function (l) { var x = val(ra, l), y = val(rb, l); h += '<div class="cmp-r' + (x !== y ? " diff" : "") + '"><span>' + esc(l) + "</span><b>" + esc(x) + "</b><b>" + esc(y) + "</b></div>"; });
+    function blk(t, fa, fb) { h += '<div class="cmp-r txt"><span>' + t + "</span><div>" + fa + "</div><div>" + fb + "</div></div>"; }
+    blk("Кому", esc(A.who), esc(B.who));
+    blk("Аргументи", (A.args || []).slice(0, 3).map(esc).join("<br>"), (B.args || []).slice(0, 3).map(esc).join("<br>"));
+    blk("Будь чесним", (A.care || []).slice(0, 2).map(esc).join("<br>"), (B.care || []).slice(0, 2).map(esc).join("<br>"));
+    h += '</div><div class="btns"><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(A.url) + '">Ціна: ' + esc(A.name) + ' ↗</a><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(B.url) + '">Ціна: ' + esc(B.name) + " ↗</a></div>";
+    h += '<div class="note tip">Клієнту пояснюй різницю через його потребу: «вам важливо …, тому ця, бо …». Не перелічуй усі цифри.</div>';
+    shell("Порівняння", true, h);
+    $app.querySelectorAll("select[data-k]").forEach(function (x) { x.onchange = function () { st[x.getAttribute("data-k")] = x.value; viewCmp(c); }; });
+  }
   function viewSkuOne(c, id) {
     var s = c.sku.filter(function (x) { return x.id === id; })[0]; if (!s) return go("#/c/" + c.id + "/sku");
     var p = s.spec || {};
     var h = tabs(c, "sku") + '<div class="card"><div class="hero"><img src="' + esc(s.img) + '" alt=""><div><span class="rank">' + (s.rank ? '#' + s.rank + " на Hotline" : "Асортимент JB") + (c.segments ? " · " + esc(segLabel(c, s)) : "") + "</span><h1 style=\"margin:4px 0\">" + esc(s.name) + '</h1><span class="sub">Код ' + esc(s.code) + "</span></div></div>";
-    if (s.facts) h += '<div class="specs">' + s.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>";
-    else h += '<div class="specs">' +
-      "<div><span>Ємність</span><b>" + fmt(p.cap) + " Вт·год</b></div>" +
-      "<div><span>Потужність</span><b>" + fmt(p.power) + " Вт</b></div>" +
-      "<div><span>Пік</span><b>" + (p.peak ? fmt(p.peak) + " Вт" : "—") + "</b></div>" +
-      "<div><span>Вага</span><b>" + String(p.kg).replace(".", ",") + " кг</b></div>" +
-      "<div><span>Розетки 230 В</span><b>" + p.ac + "</b></div>" +
-      "<div><span>USB-C / USB-A</span><b>" + p.usbc + " / " + p.usba + "</b></div>" +
-      "<div><span>Зарядка від мережі</span><b>" + esc(p.charge) + "</b></div>" +
-      "<div><span>Сонячний вхід</span><b>" + (p.solar ? p.solar + " Вт" : "—") + "</b></div>" +
-      "<div><span>Цикли</span><b>" + (p.cycles || "—") + "</b></div>" +
-      "<div><span>ДБЖ</span><b>" + yn(p.ups) + "</b></div>" +
-      "<div><span>Дод. батарея</span><b>" + yn(p.expand) + "</b></div>" +
-      "<div><span>Роутер 15 Вт</span><b>≈ " + fmt(p.cap * 0.85 / 15) + " год</b></div>" +
-      "</div>";
+    h += '<div class="specs">' + specRows(s).map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>";
     h += '<a class="btn block" target="_blank" rel="noopener" href="' + esc(s.url) + '">Ціна і наявність на сайті ↗</a></div>';
     h += '<div class="card"><h3 style="margin-top:0">Кому</h3><p>' + esc(s.who) + '</p><h3>Аргументи</h3><ul class="pl">' + s.args.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
     h += '<h3>Будь чесним</h3><ul class="pl minus">' + s.care.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
@@ -715,10 +812,16 @@
 
   /* ---------- cheats / objections / exam ---------- */
   function viewCheat(c) {
-    var h = tabs(c, "cheat") + '<h1>Шпаргалка</h1><p class="sub">Короткі відповіді, коли клієнт поруч або на лінії.</p>';
-    c.cheats.forEach(function (x) { h += '<div class="card"><b>' + esc(x.q) + "</b><p style=\"margin:6px 0 0\">" + esc(x.a) + "</p></div>"; });
-    shell("Шпаргалка", true, h);
-    annotate($app, c);
+    var h = tabs(c, "cheat") + '<h1>Швидкі відповіді</h1><p class="sub">Коли клієнт поруч або на лінії: знайди питання і відповідай.</p><div class="search" style="margin:0 0 8px"><input id="cq" type="search" placeholder="Що питає клієнт?" aria-label="Пошук у швидких відповідях"></div><div id="cl"></div>';
+    shell("Швидкі відповіді", true, h);
+    function draw(q) {
+      q = norm(q || "");
+      var L = c.cheats.filter(function (x) { return !q || norm(x.q + " " + x.a).indexOf(q) >= 0; });
+      document.getElementById("cl").innerHTML = L.map(function (x) { return '<div class="card qa-card"><b>' + esc(x.q) + "</b><p>" + esc(x.a) + "</p></div>"; }).join("") || '<div class="empty">Нічого не знайшов. Спробуй загальний пошук</div>';
+      annotate(document.getElementById("cl"), c);
+    }
+    document.getElementById("cq").oninput = function () { draw(this.value); };
+    draw("");
   }
   function viewObj(c) {
     var h = tabs(c, "obj") + '<h1>Робота із запереченнями</h1><p class="sub">Спершу вислухай і уточни, що саме зупиняє. Потім відповідай.</p>';
@@ -733,13 +836,158 @@
     document.getElementById("ex").onclick = function () { runQuiz(c, "exam", "Іспит: " + c.title, shuffle(all).slice(0, CFG.EXAM_SIZE || 12)); };
   }
 
+
+  /* ---------- повторення ---------- */
+  function viewReview() {
+    var m = qmap(), keys = dueKeys(), daily = !keys.length;
+    if (daily) keys = dailyQs();
+    keys = keys.slice(0, daily ? 3 : 5);
+    if (!keys.length) { shell("Повторення", true, '<h1>Повторення</h1><div class="empty">Поки немає питань. Пройди кілька уроків.</div>'); return; }
+    var qs = keys.map(function (k) { var x = m[k]; var q = Object.assign({}, x.q); q._c = x.c.id; q._from = x.c.title; return q; });
+    runQuiz(null, "review", daily ? "3 питання дня" : "Повторення", qs, true);
+  }
+
+  /* ---------- план новачка ---------- */
+  var ONB = [
+    { d: "День 1 · близько 60 хв", t: "Як ми працюємо", items: [["basics", "bs-process"], ["basics", "bs-contact"], ["basics", "bs-needs"], ["basics", "bs-queue"], ["basics", "bs-dress"], ["sales", "sl-open"], ["train", "t-contact"]] },
+    { d: "День 2 · 30 хв", t: "Презентація і закриття", items: [["basics", "bs-presentation"], ["basics", "bs-addon"], ["basics", "bs-close"], ["train", "t-look"]] },
+    { d: "День 3 · 30 хв", t: "Заперечення і сервіси", items: [["sales", "sl-objections"], ["sales", "sl-svc-obj"], ["train", "t-expensive"], ["train", "t-service"]] },
+    { d: "День 4 · 25 хв", t: "Зал, гарантія і закон", items: [["basics", "bs-hall"], ["basics", "bs-services"], ["zpp", "zpp-cheat"], ["train", "t-return"]] },
+    { d: "День 5 · 25 хв", t: "Смартфони", items: [["phones", "pn-basics"], ["phones", "pn-select"], ["phones", "pn-upsell"]] },
+    { d: "День 6 · 25 хв", t: "Зарядні станції", items: [["stations", "st-basics"], ["stations", "st-calc"], ["stations", "st-select"], ["train", "t-nostock"]] },
+    { d: "День 7 · 30 хв", t: "Кол-центр і атестація", items: [["basics", "bs-call"], ["train", "t-call"], ["exam", "basics"], ["exam", "sales"]] }
+  ];
+  var MENTOR = [
+    ["m1", "Привітався першим корпоративною фразою «Вітаємо в JustBuy!» і відкритим питанням"],
+    ["m2", "Виявив потребу 3–5 відкритими питаннями, без питання про бюджет"],
+    ["m3", "Показав 2–3 моделі в різних цінах, почав з оптимальної"],
+    ["m4", "Запропонував аксесуари і сервіс, спокійно відпрацював «ні»"],
+    ["m5", "Запропонував купити і підсумував комплект"],
+    ["m6", "Працює в черзі за правилами, у Welcome-зоні без телефона"],
+    ["m7", "Немає товару: запропонував аналог або замовлення на сайті"],
+    ["m8", "Пояснив клієнту правила обміну і гарантії без помилок"],
+    ["m9", "Провів 2 розмови телефоном або в чаті за стандартом"],
+    ["m10", "Самостійно провів продаж від привітання до оплати"]
+  ];
+  function onbItem(x) {
+    if (x[0] === "train") { var t = (JB.TRAIN || []).filter(function (s) { return s.id === x[1]; })[0]; if (!t) return null; var r = load("jb_train", {})[t.id]; return { href: "#/train/" + t.id, title: "Тренажер: " + t.title, meta: "діалог · 3–5 хв", ok: r != null && r >= 60 }; }
+    if (x[0] === "exam") { var e = cat(x[1]); if (!e) return null; return { href: "#/c/" + e.id + "/exam", title: "Іспит: " + e.title, meta: (CFG.EXAM_SIZE || 12) + " питань", ok: examPassed(e) }; }
+    var c = cat(x[0]); if (!c) return null; var l = c.lessons.filter(function (y) { return y.id === x[1]; })[0]; if (!l) return null;
+    return { href: "#/c/" + c.id + "/l/" + l.id, title: noEmoji(l.title).replace(/^\d+\.\s*/, ""), meta: c.title + " · " + l.minutes + " хв + тест", ok: passed(c.id, l.id) };
+  }
+  function onbPct() { var n = 0, d = 0; ONB.forEach(function (g) { g.items.forEach(function (x) { var it = onbItem(x); if (!it) return; n++; if (it.ok) d++; }); }); var mt = load("jb_mentor", {}); n += MENTOR.length; d += MENTOR.filter(function (m) { return mt[m[0]]; }).length; return n ? Math.round(d / n * 100) : 0; }
+  function viewOnboard() {
+    var mt = load("jb_mentor", {}), cur = false;
+    var h = '<p class="eyebrow">Адаптація</p><h1>План новачка</h1><p class="sub">Перший тиждень у JustBuy: щодня 25–60 хвилин між клієнтами. Наприкінці наставник перевіряє навички в залі. Виконано ' + onbPct() + "%.</p>";
+    ONB.forEach(function (g, gi) {
+      var its = g.items.map(onbItem).filter(Boolean), dn = its.filter(function (x) { return x.ok; }).length, all = dn === its.length, open = !all && !cur;
+      if (open) cur = true;
+      h += '<details class="sect onb"' + (open ? " open" : "") + '><summary><span class="ic' + (all ? " ok" : "") + '">' + (all ? ic("check", 20) : "<b>" + (gi + 1) + "</b>") + '</span><span class="t"><b>' + esc(g.t) + "</b><span>" + esc(g.d) + " · " + dn + " з " + its.length + '</span></span><span class="chev">' + ic("next", 16) + '</span></summary><div class="in"><div class="list" style="margin:0">';
+      its.forEach(function (x) { h += '<a class="row" href="' + x.href + '"><span class="ck' + (x.ok ? " on" : "") + '">' + (x.ok ? ic("check", 14) : "") + '</span><span class="t"><b>' + esc(x.title) + "</b><span>" + esc(x.meta) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>"; });
+      h += "</div></div></details>";
+    });
+    h += '<h2>Чек-лист наставника</h2><p class="sub">Наставник відмічає на телефоні новачка, коли бачив це в залі. Відмітка йде керівнику.</p><div class="search" style="margin:0 0 12px"><input id="mn" placeholder="Ім\'я наставника" aria-label="Ім\'я наставника" value="' + esc(load("jb_mentor_name", "")) + '"></div><div class="list">';
+    MENTOR.forEach(function (m) { var on = mt[m[0]]; h += '<label class="row mchk"><input type="checkbox" data-m="' + m[0] + '"' + (on ? " checked" : "") + '><span class="t"><b>' + esc(m[1]) + "</b>" + (on ? "<span>" + esc(on) + "</span>" : "") + "</span></label>"; });
+    h += "</div>";
+    shell("План новачка", true, h);
+    $app.querySelectorAll("[data-m]").forEach(function (b) {
+      b.onchange = function () {
+        var nm = document.getElementById("mn").value.trim(), k = b.getAttribute("data-m"), m = load("jb_mentor", {});
+        if (b.checked && !nm) { b.checked = false; toast("Спершу впиши ім'я наставника"); document.getElementById("mn").focus(); return; }
+        save("jb_mentor_name", nm);
+        if (b.checked) { m[k] = "Підтвердив " + nm + ", " + new Date().toLocaleDateString("uk-UA"); var it = MENTOR.filter(function (x) { return x[0] === k; })[0]; if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "onboard", catTitle: "Адаптація: чек-лист наставника", test: k, testTitle: it[1] + " (наставник: " + nm + ")", score: 1, max: 1, pct: 100 }).catch(function () {}); }
+        else delete m[k];
+        save("jb_mentor", m); viewOnboard();
+      };
+    });
+  }
+
+  /* ---------- тренажер діалогів ---------- */
+  function viewTrainList() {
+    var T = JB.TRAIN || [], tr = load("jb_train", {});
+    var h = '<p class="eyebrow">Практика</p><h1>Тренажер діалогів</h1><p class="sub">Клієнт говорить, ти обираєш відповідь. Одразу бачиш, як він реагує і що спрацювало б краще. 3–5 хвилин на ситуацію.</p><div class="list">';
+    T.forEach(function (t) { var r = tr[t.id]; h += '<a class="row" href="#/train/' + t.id + '"><span class="t"><b>' + esc(t.title) + "</b><span>" + esc(t.where) + " · " + t.steps.length + " кроки</span></span>" + (r != null ? '<span class="badge' + (r >= 80 ? " ok" : "") + '">' + r + "%</span>" : "") + '<span class="chev">' + ic("next", 18) + "</span></a>"; });
+    shell("Тренажер", true, h + "</div>");
+  }
+  function viewTrain(id) {
+    var t = (JB.TRAIN || []).filter(function (x) { return x.id === id; })[0]; if (!t) return viewTrainList();
+    var i = -1, pts = 0, log = [];
+    function draw() {
+      var h = '<p class="eyebrow">Тренажер · ' + esc(t.where) + "</p><h1>" + esc(t.title) + "</h1>";
+      if (i < 0) { h += '<div class="card"><b>Ситуація</b><p style="margin:6px 0 0">' + esc(t.ctx) + '</p></div><button class="btn block" id="go">Почати</button>'; shell(t.title, true, h); document.getElementById("go").onclick = function () { i = 0; draw(); }; return; }
+      var st = t.steps[i], opts = shuffle(st.o.map(function (o, k) { return { o: o, k: k }; }));
+      h += '<div class="qbar"><i style="width:' + Math.round(i / t.steps.length * 100) + '%"></i></div>';
+      log.forEach(function (l) { h += '<div class="bub cl">' + esc(l[0]) + '</div><div class="bub me">' + esc(l[1]) + "</div>"; });
+      h += '<div class="bub cl">' + esc(st.c) + '</div><p class="sub" style="font-size:14px;margin:14px 0 4px">Що відповіси?</p>';
+      opts.forEach(function (x) { h += '<button class="opt" data-k="' + x.k + '">' + esc(x.o[0]) + "</button>"; });
+      h += '<div id="fb"></div>';
+      shell(t.title, true, h);
+      var bs = $app.querySelectorAll(".opt"), done = false;
+      bs.forEach(function (b) {
+        b.onclick = function () {
+          if (done) return; done = true;
+          var o = st.o[+b.getAttribute("data-k")], best = st.o.reduce(function (a, x) { return x[1] > a[1] ? x : a; });
+          pts += o[1]; log.push([st.c, o[0]]);
+          b.classList.add(o[1] === 2 ? "right" : o[1] === 1 ? "mid" : "wrong");
+          bs.forEach(function (x) { if (st.o[+x.getAttribute("data-k")] === best && x !== b) x.classList.add("right"); });
+          var last = i === t.steps.length - 1;
+          document.getElementById("fb").innerHTML = '<div class="why"><b class="' + (o[1] === 2 ? "ok" : "no") + '">' + (o[1] === 2 ? "Сильна відповідь." : o[1] === 1 ? "Можна краще." : "Так клієнта можна втратити.") + "</b> " + esc(o[2]) + "</div>" + '<button class="btn block" id="nx">' + (last ? "Результат" : "Далі") + "</button>";
+          document.getElementById("nx").onclick = function () { if (last) fin(); else { i++; draw(); } };
+          document.getElementById("fb").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        };
+      });
+    }
+    function fin() {
+      markActive();
+      var pct = Math.round(pts / (t.steps.length * 2) * 100), tr = load("jb_train", {});
+      if (tr[t.id] == null || pct > tr[t.id]) { tr[t.id] = pct; save("jb_train", tr); }
+      var T = JB.TRAIN || [], nx = T[T.indexOf(t) + 1];
+      var h = "<h1>" + esc(t.title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + "%</div><p>" + (pct >= 80 ? "Сильна розмова. Так і працюй з клієнтом." : pct >= 60 ? "Непогано. Пройди ще раз і обирай найсильніші відповіді." : "Пройди ще раз: подивись, що спрацювало б краще.") + "</p></div>";
+      if (t.rule) h += '<div class="note tip">' + esc(t.rule) + "</div>";
+      h += '<div class="btns">' + (nx ? '<a class="btn" href="#/train/' + nx.id + '">Далі: ' + esc(nx.title) + "</a>" : "") + '<button class="btn ghost" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/train">Усі ситуації</a></div>';
+      shell(t.title, true, h);
+      document.getElementById("rt").onclick = function () { i = -1; pts = 0; log = []; draw(); };
+      if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "trainer", catTitle: "Тренажер діалогів", test: t.id, testTitle: t.title, score: pts, max: t.steps.length * 2, pct: pct }).catch(function () {});
+    }
+    draw();
+  }
+
+  /* ---------- команда (для керівника) ---------- */
+  function parseD(s) { var m = /(\d+)\.(\d+)\.(\d{4})/.exec(s || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
+  function viewTeam() {
+    if (!isLead()) return viewHome();
+    var stale = CATS.filter(function (c) { var d = parseD(c.updated); return !d || (Date.now() - d) / 864e5 > 30; });
+    var h = '<p class="eyebrow">Для керівника</p><h1>Команда</h1><p class="sub" id="tm">Завантажую дані з таблиці…</p><div id="tb"></div>';
+    h += "<h2>Контент на перевірку</h2><p class=\"sub\">Теми, які не оновлювали понад 30 днів: ціни, моделі й акції могли змінитись.</p>";
+    h += stale.length ? '<div class="list">' + stale.map(function (c) { return '<a class="row" href="#/c/' + c.id + '"><span class="t"><b>' + esc(c.title) + "</b><span>Оновлено " + esc(c.updated || "—") + " · відповідальний: " + esc(c.owner || "не призначено") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>"; }).join("") + "</div>" : '<div class="card">Усі теми свіжі.</div>';
+    shell("Команда", true, h);
+    if (!CFG.API_URL) { document.getElementById("tm").textContent = "Демо-режим: дані команди з'являться, коли підключена таблиця."; return; }
+    var nLessons = totals(CATS.filter(function (c) { return !c.draft; })).total;
+    api({ action: "team", id: user.id, pin: user.pin }).then(function (r) {
+      var tm = document.getElementById("tm"), tb = document.getElementById("tb"); if (!tm) return;
+      if (!r.ok || !r.staff) { tm.textContent = r.error || "Онови скрипт таблиці (Apps Script) до нової версії: інструкція в README."; return; }
+      tm.textContent = r.staff.length + " співробітників · дані на " + new Date().toLocaleString("uk-UA");
+      var kc = r.kpiHead || [];
+      var x = '<div class="tbl team"><table><thead><tr><th>Співробітник</th><th>Уроки</th><th>Іспити</th><th>Тренажер</th><th>Наставник</th><th>Остання активність</th>' + kc.map(function (k) { return "<th>" + esc(k) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      r.staff.sort(function (a, b) { return b.lessons - a.lessons; }).forEach(function (u) {
+        var days = u.last ? Math.floor((Date.now() - new Date(u.last)) / 864e5) : null, p = Math.round(u.lessons / Math.max(nLessons, 1) * 100);
+        x += '<tr><td data-label="Співробітник"><b>' + esc(u.name) + "</b><br><small>" + esc(u.role || "") + '</small></td><td data-label="Уроки">' + u.lessons + ' <small>(' + p + '%)</small><div class="bar"><i style="width:' + p + '%"></i></div></td><td data-label="Іспити">' + u.exams + '</td><td data-label="Тренажер">' + u.trainer + '</td><td data-label="Наставник">' + u.mentor + " з " + MENTOR.length + '</td><td data-label="Остання активність"' + (days == null || days > 7 ? ' class="late"' : "") + ">" + (days == null ? "ще не навчався" : days === 0 ? "сьогодні" : days + " дн. тому") + "</td>" + kc.map(function (k, n) { return '<td data-label="' + esc(k) + '">' + esc((u.kpi || [])[n] == null ? "—" : u.kpi[n]) + "</td>"; }).join("") + "</tr>";
+      });
+      x += "</tbody></table></div>";
+      if (!kc.length) x += '<div class="note ex">Щоб бачити KPI поруч із навчанням, заповни аркуш «KPI» у таблиці: ID співробітника, місяць, далі показники (ТО, АСС %, Сервіси %, ДПТ, КОП). Колонки підтягнуться самі.</div>';
+      x += "<h2>Найважчі питання</h2><p class=\"sub\">Де найчастіше помиляються. Якщо помилок багато, урок пояснює погано: переписуємо його.</p>";
+      x += (r.hard || []).length ? '<div class="list">' + r.hard.map(function (q) { var m = qmap()[q.key], href = m ? "#/c/" + m.c.id + "/l/" + m.l.id : ""; return (href ? '<a class="row" href="' + href + '">' : '<div class="row">') + '<span class="t"><b>' + esc(m ? m.q.q : q.text) + "</b><span>" + esc(m ? m.c.title + " · " + noEmoji(m.l.title) : q.cat) + '</span></span><span class="badge' + (q.n >= 3 ? " red" : "") + '">' + q.n + " помил.</span>" + (href ? "</a>" : "</div>"); }).join("") + "</div>" : '<div class="card">Поки немає даних про помилки.</div>';
+      tb.innerHTML = x;
+    }).catch(function () { var tm = document.getElementById("tm"); if (tm) tm.textContent = "Немає зв'язку з таблицею."; });
+  }
+
   /* ---------- search ---------- */
   var SIDX = null;
   function searchIndex() {
     if (SIDX) return SIDX;
     var idx = [];
     function add(w, where, text, href, kind) { idx.push({ w: w, where: where, text: strip(text), href: href, kind: kind, n: norm(strip(text)) }); }
-    CATS.forEach(function (c) {
+    VCATS().forEach(function (c) {
       add(4, "Розділ", c.title + ". " + (c.intro || ""), "#/c/" + c.id, "Розділ");
       if (c.id === "stations" || c.id === "generators") add(5, c.title, "Калькулятор: підбір під прилади (котел, холодильник, насос, роутер, ПК)", "#/c/" + c.id + "/calc", "Калькулятор");
       c.lessons.forEach(function (l) {
@@ -756,6 +1004,7 @@
       var G = (JB.GLOSS || {})[c.id] || [];
       G.forEach(function (g) { add(3, c.title + " · Словник", g[0] + (g[2] ? " (" + g[2].join(", ") + ")" : "") + ": " + g[1], "#/c/" + c.id + "/dict", "Словник"); });
     });
+    (JB.TRAIN || []).forEach(function (t) { add(3, "Тренажер діалогів", t.title + ". " + t.ctx, "#/train/" + t.id, "Тренажер"); });
     ((JB.GLOSS || {})._common || []).forEach(function (g) { add(3, "Словник", g[0] + (g[2] ? " (" + g[2].join(", ") + ")" : "") + ": " + g[1], "#/c/" + (CATS[0] ? CATS[0].id : "") + "/dict", "Словник"); });
     return (SIDX = idx);
   }
@@ -802,12 +1051,12 @@
 
   /* ---------- me ---------- */
   function viewMe() {
-    var pass = CFG.PASS_PERCENT || 80, done = 0, total = 0;
-    CATS.forEach(function (c) { c.lessons.forEach(function (l) { total++; var r = results[bestKey(c.id, l.id)]; if (r != null && r >= pass) done++; }); });
+    var pass = PASS(), T = totals(VCATS());
     var h = '<div class="me-head"><div class="avatar">' + esc(initials(user)) + "</div><div><h1>" + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub" style="margin:4px 0 0">' + esc(user.role) + "</p>" : "") + "</div></div>";
-    h += '<div class="stats"><div><b>' + done + "</b>уроків з " + total + '</div><div><b>' + CATS.filter(examPassed).length + "</b>іспитів з " + CATS.length + '</div><div><b>' + streak() + "</b>днів поспіль</div></div>";
+    h += '<div class="stats"><div><b>' + T.pct + "%</b>" + T.done + " з " + T.total + ' уроків</div><div><b>' + VCATS().filter(examPassed).length + "</b>іспитів з " + VCATS().length + '</div><div><b>' + streak() + "</b>днів поспіль</div></div>";
+    h += '<div class="list"><a class="row" href="#/onboard"><span class="t"><b>План новачка</b><span>Виконано ' + onbPct() + '%</span></span><span class="chev">' + ic("next", 18) + '</span></a><a class="row" href="#/train"><span class="t"><b>Тренажер діалогів</b><span>' + Object.keys(load("jb_train", {})).length + " з " + (JB.TRAIN || []).length + ' ситуацій</span></span><span class="chev">' + ic("next", 18) + "</span></a>" + (isLead() ? '<a class="row" href="#/team"><span class="t"><b>Команда</b><span>Прогрес співробітників, найважчі питання, KPI</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : "") + "</div>";
     h += '<h2>Прогрес за розділами</h2><div style="border-top:1px solid var(--line)">';
-    CATS.forEach(function (c) {
+    VCATS().forEach(function (c) {
       var p = catProgress(c), ex = results[bestKey(c.id, "exam")];
       h += '<details class="sect"><summary><span class="ic">' + cic(c.id, 20) + '</span><span class="t"><b>' + esc(c.title) + "</b><span>" + (p ? "Пройдено " + p + "%" : "Не розпочато") + (ex != null ? " · іспит " + ex + "%" : "") + '</span></span><span class="chev">' + ic("next", 16) + '</span></summary><div class="in">';
       c.lessons.forEach(function (l) { var r = results[bestKey(c.id, l.id)]; h += '<div class="mini"><span>' + esc(noEmoji(l.title)) + "</span>" + (r == null ? '<span class="badge">—</span>' : '<span class="badge' + (r >= pass ? " ok" : "") + '">' + r + "%</span>") + "</div>"; });
@@ -831,7 +1080,8 @@
     };
     document.getElementById("lo").onclick = function () {
       if (!confirm(CFG.API_URL ? "Вийти з Академії на цьому пристрої?" : "Вийти? У демо-режимі результати на цьому пристрої буде стерто.")) return;
-      localStorage.removeItem(LS_USER); localStorage.removeItem(LS_RES); user = null; results = {}; go("#/"); route();
+      ["jb_srs", "jb_train", "jb_mentor", "jb_daily", "jb_last"].forEach(function (k) { if (!CFG.API_URL) localStorage.removeItem(k); });
+      localStorage.removeItem(LS_USER); localStorage.removeItem(LS_RES); user = null; results = {}; SIDX = null; go("#/"); route();
     };
   }
 
@@ -1192,13 +1442,18 @@
       }
     }
     if (p[0] === "s") return viewSpace(p[1]);
+    if (p[0] === "review") return viewReview();
+    if (p[0] === "onboard") return viewOnboard();
+    if (p[0] === "train") return p[1] ? viewTrain(p[1]) : viewTrainList();
+    if (p[0] === "team") return viewTeam();
     if (p[0] === "c") {
-      var c = cat(p[1]); if (!c) return viewHome();
+      var c = cat(p[1]); if (!c || !canSee(c)) return viewHome();
       switch (p[2]) {
         case "l": return viewLesson(c, p[3]);
         case "q": var l = c.lessons.filter(function (x) { return x.id === p[3]; })[0]; return l ? runQuiz(c, l.id, "Тест: " + l.title.replace(/^\d+\.\s*/, ""), l.quiz) : viewLearn(c);
         case "sku": return viewSku(c);
         case "s": return viewSkuOne(c, p[3]);
+        case "cmp": return viewCmp(c);
         case "calc": return viewCalc(c);
         case "cheat": return viewCheat(c);
         case "dict": return viewDict(c);
@@ -1211,5 +1466,5 @@
   }
   window.addEventListener("hashchange", route);
   route();
-  if (user && CFG.API_URL) api({ action: "progress", id: user.id, pin: user.pin }).then(function (r) { if (r.ok && r.user) { user.first = r.user.first; user.last = r.user.last; user.role = r.user.role; user.checker = !!r.user.checker; save(LS_USER, user); } if (r.ok && r.results) { mergeResults(r.results); } else if (r.ok === false && r.auth === false) { localStorage.removeItem(LS_USER); user = null; route(); } }).catch(function () {});
+  if (user && CFG.API_URL) api({ action: "progress", id: user.id, pin: user.pin }).then(function (r) { if (r.ok && r.user) { user.first = r.user.first; user.last = r.user.last; user.checker = !!r.user.checker; if (user.role !== r.user.role) { user.role = r.user.role; SIDX = null; save(LS_USER, user); route(); } else save(LS_USER, user); } if (r.ok && r.results) { mergeResults(r.results); } else if (r.ok === false && r.auth === false) { localStorage.removeItem(LS_USER); user = null; route(); } }).catch(function () {});
 })();

@@ -12,6 +12,13 @@
  * «так» = людина може проводити перевірки (директор магазину, відповідальний за зміну).
  * Посада зі словом «директор» або «керівник» має доступ автоматично.
  * Перевірки пишуться в аркуші «Чек-листи» (одна перевірка = рядок) і «Чек-листи: пункти» (один пункт = рядок).
+ * Аркуш «Помилки» (створюється сам): Дата | ID | Співробітник | Розділ | Тест | Ключ питання | Питання.
+ * Аркуш «KPI» (заповнює керівник): ID | Місяць | далі будь-які показники (ТО, АСС %, Сервіси %, ДПТ, КОП).
+ *   Екран «Команда» показує останній місяць кожного співробітника.
+ * Екран «Команда» бачить той, у кого в колонці «Посада» є слово «Керівник», «Директор», «Адмін» або «Власник».
+ *
+ * Оновлення скрипта: вставити новий код → Зберегти → Розгорнути → Керування розгортаннями →
+ * олівець → Версія: «Нова версія» → Розгорнути. Адреса /exec не зміниться.
  */
 
 var SHEET_STAFF = 'Співробітники';
@@ -20,6 +27,9 @@ var PASS = 80;
 var SHEET_CHECKS = 'Чек-листи';
 var SHEET_ITEMS = 'Чек-листи: пункти';
 var COL_CHECKER = 'Чек-листи';
+var SHEET_ERR = 'Помилки';
+var SHEET_KPI = 'KPI';
+var LEAD_RE = /керівн|директор|адмін|власник|менеджер магаз/i;
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -33,6 +43,7 @@ function doGet(e) {
     else if (p.action === 'staff') out = staffList_(p);
     else if (p.action === 'checks') out = checks_(p);
     else if (p.action === 'checkDelete') out = checkDelete_(p);
+    else if (p.action === 'team') out = team_(p);
     else out = { ok: true, service: 'JB Academy' };
   } catch (err) {
     out = { ok: false, error: String(err) };
@@ -171,6 +182,14 @@ function saveResult_(p) {
       new Date(), u.id, u.first + ' ' + u.last, u.role, String(p.catTitle || p.cat).slice(0, 80), String(p.testTitle || p.test).slice(0, 120),
       Number(p.score) || 0, Number(p.max) || 0, pct, pct >= PASS ? 'так' : 'ні', String(p.cat).slice(0, 40), String(p.test).slice(0, 60)
     ]);
+    if (p.wrong) {
+      var es = sheet_(SHEET_ERR, ['Дата', 'ID', 'Співробітник', 'Розділ', 'Тест', 'Ключ питання', 'Питання']);
+      var now = new Date();
+      String(p.wrong).split('\n').slice(0, 6).forEach(function (line) {
+        var i = line.indexOf('~'); if (i < 0) return;
+        es.appendRow([now, u.id, u.first + ' ' + u.last, String(p.catTitle || p.cat).slice(0, 80), String(p.testTitle || p.test).slice(0, 120), line.slice(0, i).slice(0, 60), line.slice(i + 1).slice(0, 120)]);
+      });
+    }
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
@@ -290,4 +309,46 @@ function checkDelete_(p) {
     }
   } finally { lock.releaseLock(); }
   return { ok: true };
+}
+
+/* Дані для екрана «Команда»: тільки для керівника */
+function team_(p) {
+  var me = findById_(p.id, p.pin);
+  if (!me) return { ok: false, auth: false, error: 'Немає доступу' };
+  if (!LEAD_RE.test(me.role)) return { ok: false, error: 'Екран «Команда» доступний керівнику' };
+  var staff = staff_().getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0] && isActive_(r[5]); });
+  var by = {};
+  staff.forEach(function (r) { by[String(r[0])] = { id: String(r[0]), name: (String(r[1]) + ' ' + String(r[2])).trim(), role: String(r[4]), lessons: 0, exams: 0, trainer: 0, mentor: 0, last: null, _t: {} }; });
+  var rs = SpreadsheetApp.getActive().getSheetByName(SHEET_RESULTS);
+  if (rs && rs.getLastRow() > 1) {
+    rs.getRange(2, 1, rs.getLastRow() - 1, 12).getValues().forEach(function (r) {
+      var u = by[String(r[1])]; if (!u) return;
+      var d = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      if (!u.last || d > u.last) u.last = d;
+      var cat = String(r[10]), test = String(r[11]), k = cat + '/' + test, ok = Number(r[8]) >= PASS;
+      if (!ok || u._t[k]) return; u._t[k] = 1;
+      if (cat === 'onboard') u.mentor++;
+      else if (cat === 'trainer') u.trainer++;
+      else if (test === 'exam') u.exams++;
+      else u.lessons++;
+    });
+  }
+  var kpiHead = [], ks = SpreadsheetApp.getActive().getSheetByName(SHEET_KPI);
+  if (ks && ks.getLastRow() > 1) {
+    var kv = ks.getDataRange().getDisplayValues(); kpiHead = kv[0].slice(2).filter(String);
+    var lastM = {};
+    kv.slice(1).forEach(function (r) { var u = by[String(r[0])]; if (!u) return; var m = String(r[1]); if (!lastM[u.id] || m >= lastM[u.id]) { lastM[u.id] = m; u.kpi = r.slice(2, 2 + kpiHead.length); } });
+    if (kpiHead.length) kpiHead = ['Місяць'].concat(kpiHead);
+    Object.keys(by).forEach(function (id) { if (by[id].kpi) by[id].kpi = [lastM[id]].concat(by[id].kpi); });
+  }
+  var hard = [], es = SpreadsheetApp.getActive().getSheetByName(SHEET_ERR);
+  if (es && es.getLastRow() > 1) {
+    var cnt = {}, since = new Date(Date.now() - 60 * 864e5);
+    es.getRange(2, 1, es.getLastRow() - 1, 7).getValues().forEach(function (r) {
+      var d = r[0] instanceof Date ? r[0] : new Date(r[0]); if (d < since) return;
+      var k = String(r[5]); if (!cnt[k]) cnt[k] = { key: k, text: String(r[6]), cat: String(r[3]), n: 0 }; cnt[k].n++;
+    });
+    hard = Object.keys(cnt).map(function (k) { return cnt[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 15);
+  }
+  return { ok: true, staff: Object.keys(by).map(function (id) { var u = by[id]; delete u._t; if (u.last) u.last = u.last.toISOString(); return u; }), kpiHead: kpiHead, hard: hard };
 }

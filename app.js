@@ -856,9 +856,9 @@
   var ONB = [
     { d: "День 1 · близько 60 хв", t: "Як ми працюємо", items: [["basics", "bs-process"], ["basics", "bs-contact"], ["basics", "bs-needs"], ["basics", "bs-queue"], ["basics", "bs-dress"], ["sales", "sl-open"], ["train", "t-contact"]] },
     { d: "День 2 · 30 хв", t: "Презентація і закриття", items: [["basics", "bs-presentation"], ["basics", "bs-addon"], ["basics", "bs-close"], ["train", "t-look"]] },
-    { d: "День 3 · 30 хв", t: "Заперечення і сервіси", items: [["sales", "sl-objections"], ["sales", "sl-svc-obj"], ["train", "t-expensive"], ["train", "t-service"]] },
+    { d: "День 3 · 30 хв", t: "Заперечення і сервіси", items: [["sales", "sl-objections"], ["sales", "sl-svc-obj"], ["train", "t-expensive"], ["train", "t-service"], ["train", "t-cheaper"]] },
     { d: "День 4 · 25 хв", t: "Зал, гарантія і закон", items: [["basics", "bs-hall"], ["basics", "bs-services"], ["zpp", "zpp-cheat"], ["train", "t-return"]] },
-    { d: "День 5 · 25 хв", t: "Смартфони", items: [["phones", "pn-basics"], ["phones", "pn-select"], ["phones", "pn-upsell"]] },
+    { d: "День 5 · 25 хв", t: "Смартфони і подарунки", items: [["phones", "pn-basics"], ["phones", "pn-select"], ["phones", "pn-upsell"], ["train", "t-gift"]] },
     { d: "День 6 · 25 хв", t: "Зарядні станції", items: [["stations", "st-basics"], ["stations", "st-calc"], ["stations", "st-select"], ["train", "t-nostock"]] },
     { d: "День 7 · 30 хв", t: "Кол-центр і атестація", items: [["basics", "bs-call"], ["train", "t-call"], ["exam", "basics"], ["exam", "sales"]] }
   ];
@@ -876,9 +876,9 @@
   ];
   var ONB_CALL = [
     { d: "День 1 · близько 60 хв", t: "Як ми працюємо з клієнтом на лінії", items: [["basics", "bs-process"], ["basics", "bs-contact"], ["basics", "bs-needs"], ["basics", "bs-call"], ["basics", "bs-online"], ["sales", "sl-open"], ["train", "t-call"]] },
-    { d: "День 2 · 30 хв", t: "Пропозиція, закриття, обзвін", items: [["basics", "bs-presentation"], ["basics", "bs-addon"], ["basics", "bs-close"], ["basics", "bs-remind"]] },
+    { d: "День 2 · 30 хв", t: "Пропозиція, закриття, обзвін", items: [["basics", "bs-presentation"], ["basics", "bs-addon"], ["basics", "bs-close"], ["basics", "bs-remind"], ["train", "t-chat"]] },
     { d: "День 3 · 30 хв", t: "Заперечення і сервіси", items: [["sales", "sl-objections"], ["sales", "sl-svc-obj"], ["train", "t-expensive"], ["train", "t-service"]] },
-    { d: "День 4 · 30 хв", t: "Закон, повернення, дані клієнта", items: [["basics", "bs-services"], ["zpp", "zpp-cheat"], ["zpp", "zpp-13"], ["basics", "bs-privacy"], ["basics", "bs-complaint"], ["train", "t-return"]] },
+    { d: "День 4 · 30 хв", t: "Закон, повернення, дані клієнта", items: [["basics", "bs-services"], ["zpp", "zpp-cheat"], ["zpp", "zpp-13"], ["basics", "bs-privacy"], ["basics", "bs-complaint"], ["train", "t-complaint"]] },
     { d: "День 5 · 20 хв", t: "Смартфони", items: [["phones", "pn-basics"], ["phones", "pn-select"], ["phones", "pn-remote"]] },
     { d: "День 6 · 25 хв", t: "Зарядні станції", items: [["stations", "st-basics"], ["stations", "st-calc"], ["stations", "st-remote"], ["train", "t-nostock"]] },
     { d: "День 7 · 30 хв", t: "Атестація", items: [["exam", "basics"], ["exam", "sales"]] }
@@ -1037,12 +1037,14 @@
       var G = (JB.GLOSS || {})[c.id] || [];
       G.forEach(function (g) { add(3, c.title + " · Словник", g[0] + (g[2] ? " (" + g[2].join(", ") + ")" : "") + ": " + g[1], "#/c/" + c.id + "/dict", "Словник"); });
     });
+    add(4, "Адаптація", "План новачка: перший день і тиждень, чек-лист наставника, адаптація нового співробітника", "#/onboard", "План");
+    add(3, "Практика", "Повторення: 3 питання дня і питання з помилками", "#/review", "Повторення");
     (JB.TRAIN || []).forEach(function (t) { add(3, "Тренажер діалогів", t.title + ". " + t.ctx, "#/train/" + t.id, "Тренажер"); });
     ((JB.GLOSS || {})._common || []).forEach(function (g) { add(3, "Словник", g[0] + (g[2] ? " (" + g[2].join(", ") + ")" : "") + ": " + g[1], "#/c/" + (CATS[0] ? CATS[0].id : "") + "/dict", "Словник"); });
     return (SIDX = idx);
   }
   function norm(s) { return s.toLowerCase().replace(/[ʼ'’`]/g, "'").replace(/ё/g, "е"); }
-  var SYN = { "розстрочка": ["кредит", "частинами"], "розстрочку": ["кредит", "частинами"], "кредит": ["розстрочк", "частинами"], "телик": ["телевізор"], "ноут": ["ноутбук"], "наушники": ["навушники"], "навушники": ["tws"], "павербанк": ["power bank", "павербанк"], "вайфай": ["wi-fi", "wifi"], "блютуз": ["bluetooth"], "сяомі": ["xiaomi"], "ксіомі": ["xiaomi"], "ліфепо": ["lifepo4"], "ліфепо4": ["lifepo4"], "айфон": ["iphone"], "мак": ["mac"], "джбл": ["jbl"], "екофлоу": ["ecoflow"], "делта": ["delta"], "дельта": ["delta"], "повернення": ["поверн"], "котел": ["котл"], "пс5": ["ps5", "playstation"], "плейстейшн": ["playstation", "ps5"], "дрон": ["dji", "дрон"] };
+  var SYN = { "розстрочка": ["кредит", "частинами"], "розстрочку": ["кредит", "частинами"], "кредит": ["розстрочк", "частинами"], "телик": ["телевізор"], "ноут": ["ноутбук"], "наушники": ["навушники"], "навушники": ["tws"], "павербанк": ["power bank", "павербанк"], "вайфай": ["wi-fi", "wifi"], "блютуз": ["bluetooth"], "сяомі": ["xiaomi"], "ксіомі": ["xiaomi"], "ліфепо": ["lifepo4"], "ліфепо4": ["lifepo4"], "айфон": ["iphone"], "мак": ["mac"], "джбл": ["jbl"], "екофлоу": ["ecoflow"], "делта": ["delta"], "дельта": ["delta"], "повернення": ["поверн"], "котел": ["котл"], "пс5": ["ps5", "playstation"], "плейстейшн": ["playstation", "ps5"], "дрон": ["dji", "дрон"], "кпі": ["kpi"], "кпи": ["kpi"], "скарга": ["скарг", "претенз", "конфлікт"], "претензія": ["скарг", "претенз"], "відкласти": ["резерв"], "бронь": ["резерв"], "тривога": ["тривог", "укритт"], "світла": ["блекаут", "відключен"], "чекліст": ["чек-лист"], "подарунок": ["подарун"], "дешевше": ["дешевш", "інтернеті"], "новачок": ["новачк", "адаптац"] };
   var TR = { "а": "a", "б": "b", "в": "v", "г": "h", "ґ": "g", "д": "d", "е": "e", "є": "ie", "ж": "zh", "з": "z", "и": "y", "і": "i", "ї": "i", "й": "i", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch", "ь": "", "ю": "iu", "я": "ia", "'": "" };
   function translit(w) { return w.split("").map(function (ch) { return TR[ch] != null ? TR[ch] : ch; }).join(""); }
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }

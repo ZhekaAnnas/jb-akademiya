@@ -112,6 +112,7 @@
       (back ? '<button class="back" aria-label="Назад" id="bk0">' + ic("back", 22) + "</button>" : "") +
       '<a class="logo" href="#/">' + window.JB_LOGO + '<small>Академія</small></a>' +
       '<span class="sp"></span>' + topnav() +
+      (user && (user.checker || isLead()) && (location.hash || "").indexOf("#/st") !== 0 && ["", "#", "#/"].indexOf(location.hash || "") < 0 ? '<a class="chk-pill" href="#/st/new" aria-label="Чек-лист керівника: нова перевірка">' + ic("check", 16) + '<span class="l">Чек-лист</span><span class="d"> керівника</span></a>' : "") +
       (user ? '<button class="who" aria-label="Мій прогрес" title="' + esc(fullName(user)) + '" onclick="location.hash=\'#/me\'">' + esc(initials(user)) + "</button>" : "") +
       '</div></div><div class="wrap">' + body + '<div class="foot">Академія JustBuy · навчання для магазину і кол-центру</div></div>' + bnav();
     document.body.classList.add("has-bnav");
@@ -286,7 +287,7 @@
   function tema(n) { return n + " " + (n % 10 === 1 && n % 100 !== 11 ? "тема" : [2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? "теми" : "тем"); }
   function viewHome() {
     var T = totals(VCATS()), fresh = T.done < 5 && !isLead();
-    var h = '<div class="hello"><p class="eyebrow">' + new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" }) + "</p><h1>Привіт, " + esc(user.first) + '</h1><p class="sub">' + (fresh ? "Почни з плану новачка: перший день займе близько години." : "Вчись між клієнтами, повертайся як до шпаргалки, складай іспити.") + "</p></div>";
+    var h = (user.checker || isLead() ? '<a class="chk-big" href="#/st/new">' + ic("check", 22) + '<span>Чек-лист керівника</span>' + ic("next", 20) + "</a>" : "") + '<div class="hello"><p class="eyebrow">' + new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" }) + "</p><h1>Привіт, " + esc(user.first) + '</h1><p class="sub">' + (fresh ? "Почни з плану новачка: перший день займе близько години." : "Вчись між клієнтами, повертайся як до шпаргалки, складай іспити.") + "</p></div>";
     h += '<div class="search">' + ic("search", 20) + '<input id="sq" type="search" aria-label="Пошук" placeholder="Пошук: «котел», «розстрочка», «DELTA 3»" autocomplete="off"></div>';
     var last = load("jb_last", null), lc = last && cat(last.c), ll = lc && canSee(lc) && lc.lessons.filter(function (l) { return l.id === last.l; })[0];
     if (fresh && !ll) h += '<a class="hero-card" href="#/onboard"><span class="t"><small>Старт · близько 60 хвилин</small><b>Перший день у JustBuy</b></span><span class="go">' + ic("next", 22) + "</span></a>";

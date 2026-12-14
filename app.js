@@ -196,13 +196,13 @@
     document.body.classList.remove("has-bnav");
     $app.innerHTML =
       '<div class="login"><div class="box">' +
-      '<div class="logo">' + window.JB_LOGO + '</div><h1>Реєстрація</h1><p>Керівник підтвердить доступ.</p>' +
+      '<div class="logo">' + window.JB_LOGO + '</div><h1>Реєстрація</h1><p>Після реєстрації одразу зможеш навчатись.</p>' +
       '<input id="rf" placeholder="Ім\'я" autocomplete="given-name">' +
       '<input id="rl" placeholder="Прізвище" autocomplete="family-name">' +
-      '<select id="rr"><option value="">Посада</option><option>Продавець</option><option>Оператор кол-центру</option><option>Сервіс-менеджер</option><option>Склад</option><option>Керівник</option><option>Інше</option></select>' +
+      '<select id="rr"><option value="">Посада</option><option>Продавець</option><option>Оператор кол-центру</option><option>Сервіс-менеджер</option><option>Склад</option><option>Інше</option></select>' +
       '<input id="rp" placeholder="Придумай PIN (4 цифри)" inputmode="numeric" maxlength="4" type="password">' +
       '<input id="rp2" placeholder="Повтори PIN" inputmode="numeric" maxlength="4" type="password">' +
-      '<div class="err" id="re"></div><button class="btn block" id="rb">Надіслати заявку</button>' +
+      '<div class="err" id="re"></div><button class="btn block" id="rb">Зареєструватись</button>' +
       '<p style="margin:16px 0 0"><a href="#" id="tolog">Вже є доступ? Увійти</a></p></div></div>';
     document.getElementById("tolog").onclick = function (e) { e.preventDefault(); viewLogin(); };
     var rb = document.getElementById("rb");
@@ -215,10 +215,14 @@
       if (p1 !== p2) { re.textContent = "PIN-коди не збігаються"; return; }
       rb.disabled = true; rb.textContent = "Надсилаю…";
       api({ action: "register", first: f, last: l, role: r, pin: p1 }).then(function (res) {
-        if (!res.ok) { re.textContent = res.error || "Не вдалось"; rb.disabled = false; rb.textContent = "Надіслати заявку"; return; }
-        $app.querySelector(".box").innerHTML = '<div class="logo">' + window.JB_LOGO + '</div><h1>Заявку надіслано</h1><p>Керівник підтвердить доступ, і ти зможеш увійти зі своїм ім\'ям, прізвищем і PIN.</p><button class="btn block" id="bk">До входу</button>';
+        if (!res.ok) { re.textContent = res.error || "Не вдалось"; rb.disabled = false; rb.textContent = "Зареєструватись"; return; }
+        if (res.user) {
+          user = { id: res.user.id, first: res.user.first, last: res.user.last, pin: p1, role: res.user.role || "", checker: !!res.user.checker };
+          save(LS_USER, user); SIDX = null; toast("Вітаємо в Академії!"); go("#/onboard"); route(); return;
+        }
+        $app.querySelector(".box").innerHTML = '<div class="logo">' + window.JB_LOGO + '</div><h1>Реєстрацію завершено</h1><p>Увійди зі своїм ім\'ям, прізвищем і PIN.</p><button class="btn block" id="bk">До входу</button>';
         document.getElementById("bk").onclick = viewLogin;
-      }).catch(function () { re.textContent = "Немає зв'язку. Спробуй ще раз."; rb.disabled = false; rb.textContent = "Надіслати заявку"; });
+      }).catch(function () { re.textContent = "Немає зв'язку. Спробуй ще раз."; rb.disabled = false; rb.textContent = "Зареєструватись"; });
     };
   }
   function mergeResults(list) {

@@ -5,7 +5,8 @@
  * Отриману адресу (закінчується на /exec) вставити в config.js → API_URL.
  *
  * Аркуш «Співробітники»: ID | Ім'я | Прізвище | PIN | Посада | Активний
- * Активний: «так» = може входити, «очікує» = нова заявка з реєстрації, «ні» = доступ закрито.
+ * Активний: «так» = може входити (нова реєстрація отримує «так» одразу), «ні» = доступ закрито.
+ * Роль керівника при реєстрації не дається: її ставить керівник у колонці «Посада».
  * ID заповнюється сам при першому вході. Результати прив'язані до ID, тому ім'я можна міняти без втрати історії.
  *
  * Чек-листи стандартів: стовпець «Чек-листи» в аркуші «Співробітники» (з'явиться сам).
@@ -148,9 +149,11 @@ function register_(p) {
     }
     var ids = rows.slice(1).map(function (r) { return Number(r[0]) || 0; });
     var id = String(Math.max.apply(null, ids.concat([0])) + 1);
-    sh.appendRow([id, first, last, "'" + pin, role.slice(0, 40), 'очікує']);
+    if (LEAD_RE.test(role)) role = 'Інше';
+    sh.appendRow([id, first, last, "'" + pin, role.slice(0, 40), 'так']);
   } finally { lock.releaseLock(); }
-  return { ok: true };
+  var u = findByName_(first, last, pin);
+  return u ? { ok: true, user: pub_(u), results: [] } : { ok: true };
 }
 
 function pub_(u) { return { id: u.id, first: u.first, last: u.last, role: u.role, checker: !!u.checker }; }

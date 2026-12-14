@@ -967,13 +967,17 @@
       var tm = document.getElementById("tm"), tb = document.getElementById("tb"); if (!tm) return;
       if (!r.ok || !r.staff) { tm.textContent = r.error || "Онови скрипт таблиці (Apps Script) до нової версії: інструкція в README."; return; }
       tm.textContent = r.staff.length + " співробітників · дані на " + new Date().toLocaleString("uk-UA");
-      var kc = r.kpiHead || [];
-      var x = '<div class="tbl team"><table><thead><tr><th>Співробітник</th><th>Уроки</th><th>Іспити</th><th>Тренажер</th><th>Наставник</th><th>Остання активність</th>' + kc.map(function (k) { return "<th>" + esc(k) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      var kc = r.kpiHead || [], now = Date.now();
+      var dd = function (u) { return u.last ? Math.floor((now - new Date(u.last)) / 864e5) : null; };
+      var week = r.staff.filter(function (u) { var d = dd(u); return d != null && d <= 7; }).length, never = r.staff.filter(function (u) { return !u.last; }).length;
+      var x = '<div class="stats"><div><b>' + week + "</b>активні за 7 днів</div><div><b>" + (r.staff.length - week - never) + "</b>давно не заходили</div><div><b>" + never + "</b>ще не почали</div></div>";
+      x += '<div class="list team-list">';
       r.staff.sort(function (a, b) { return b.lessons - a.lessons; }).forEach(function (u) {
-        var days = u.last ? Math.floor((Date.now() - new Date(u.last)) / 864e5) : null, p = Math.round(u.lessons / Math.max(nLessons, 1) * 100);
-        x += '<tr><td data-label="Співробітник"><b>' + esc(u.name) + "</b><br><small>" + esc(u.role || "") + '</small></td><td data-label="Уроки">' + u.lessons + ' <small>(' + p + '%)</small><div class="bar"><i style="width:' + p + '%"></i></div></td><td data-label="Іспити">' + u.exams + '</td><td data-label="Тренажер">' + u.trainer + '</td><td data-label="Наставник">' + u.mentor + " з " + MENTOR.length + '</td><td data-label="Остання активність"' + (days == null || days > 7 ? ' class="late"' : "") + ">" + (days == null ? "ще не навчався" : days === 0 ? "сьогодні" : days + " дн. тому") + "</td>" + kc.map(function (k, n) { return '<td data-label="' + esc(k) + '">' + esc((u.kpi || [])[n] == null ? "—" : u.kpi[n]) + "</td>"; }).join("") + "</tr>";
+        var days = dd(u), p = Math.round(u.lessons / Math.max(nLessons, 1) * 100);
+        var kpi = kc.length && u.kpi ? '<span class="tk">' + kc.map(function (k, n) { return esc(k) + ": " + esc(u.kpi[n] == null || u.kpi[n] === "" ? "—" : u.kpi[n]); }).join(" · ") + "</span>" : "";
+        x += '<div class="row tm"><span class="avatar sm">' + esc(initials({ first: u.name.split(" ")[0], last: u.name.split(" ")[1] || "" })) + '</span><span class="t"><b>' + esc(u.name) + "</b><span>" + esc(u.role || "") + " · " + u.lessons + " уроків · іспитів " + u.exams + " · тренажер " + u.trainer + " · навички в залі " + u.mentor + "/" + MENTOR.length + "</span>" + kpi + '<div class="bar"><i style="width:' + Math.max(p, u.lessons ? 2 : 0) + '%"></i></div></span><span class="tl' + (days == null || days > 7 ? " late" : "") + '">' + (days == null ? "не почав" : days === 0 ? "сьогодні" : days + " дн.") + "</span></div>";
       });
-      x += "</tbody></table></div>";
+      x += "</div>";
       if (!kc.length) x += '<div class="note ex">Щоб бачити KPI поруч із навчанням, заповни аркуш «KPI» у таблиці: ID співробітника, місяць, далі показники (ТО, АСС %, Сервіси %, ДПТ, КОП). Колонки підтягнуться самі.</div>';
       x += "<h2>Найважчі питання</h2><p class=\"sub\">Де найчастіше помиляються. Якщо помилок багато, урок пояснює погано: переписуємо його.</p>";
       x += (r.hard || []).length ? '<div class="list">' + r.hard.map(function (q) { var m = qmap()[q.key], href = m ? "#/c/" + m.c.id + "/l/" + m.l.id : ""; return (href ? '<a class="row" href="' + href + '">' : '<div class="row">') + '<span class="t"><b>' + esc(m ? m.q.q : q.text) + "</b><span>" + esc(m ? m.c.title + " · " + noEmoji(m.l.title) : q.cat) + '</span></span><span class="badge' + (q.n >= 3 ? " red" : "") + '">' + q.n + " помил.</span>" + (href ? "</a>" : "</div>"); }).join("") + "</div>" : '<div class="card">Поки немає даних про помилки.</div>';

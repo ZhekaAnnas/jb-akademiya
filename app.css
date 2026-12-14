@@ -430,3 +430,10 @@ a.row,a.row:hover{text-decoration:none!important}
 details.onb summary .ic b{font-size:15px}
 details.onb summary .ic.ok{color:var(--ok)}
 @media (max-width:600px){.qa{grid-template-columns:1fr 1fr;gap:8px}.qa-b{padding:12px;flex-direction:column;gap:6px}.figz-in svg{width:max(100%,620px)}}
+.team-list .row.tm{align-items:flex-start;min-height:0;padding:14px 4px}
+.row.tm .avatar.sm{flex:none;margin-top:2px}
+.row.tm .t span{display:block;font-size:13px;line-height:1.4}
+.row.tm .tk{color:var(--ink2)}
+.row.tm .bar{margin-top:8px;max-width:260px}
+.row.tm .tl{font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
+.row.tm .tl.late{color:var(--red)}

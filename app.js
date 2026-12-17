@@ -51,6 +51,57 @@
     return n;
   }
 
+
+  /* ---------- рівні, бали, досягнення ---------- */
+  var LEVELS = [[0, "Новачок"], [100, "Стажер"], [300, "Консультант"], [700, "Експерт"], [1300, "Профі"], [2200, "Майстер JustBuy"]];
+  function gstate() {
+    var cs = VCATS(), les = 0, ex = 0, exIds = {};
+    cs.forEach(function (c) { c.lessons.forEach(function (l) { if (passed(c.id, l.id)) les++; }); if (examPassed(c)) { ex++; exIds[c.id] = 1; } });
+    var tr = load("jb_train", {}), trn = 0, trTop = 0; (JB.TRAIN || []).forEach(function (t) { if (tr[t.id] != null) { trn++; if (tr[t.id] >= 80) trTop++; } });
+    var days = load("jb_days", []).length, st = streak(), rv = load("jb_revn", 0);
+    var xp = les * 10 + ex * 40 + trn * 15 + days * 5 + rv * 5;
+    return { les: les, ex: ex, exIds: exIds, trn: trn, trTop: trTop, days: days, st: st, rv: rv, xp: xp };
+  }
+  function lvl(xp) {
+    var i = 0; while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1][0]) i++;
+    var nx = LEVELS[i + 1], base = LEVELS[i][0];
+    return { i: i, name: LEVELS[i][1], next: nx ? nx[1] : null, need: nx ? nx[0] - xp : 0, pct: nx ? Math.round((xp - base) / (nx[0] - base) * 100) : 100 };
+  }
+  var BADGES = [
+    { id: "first", t: "Перший крок", d: "Пройти перший урок", ic: "play", ok: function (s) { return s.les >= 1; } },
+    { id: "std", t: "Обличчя JustBuy", d: "Скласти іспит «Стандарти продажу»", ic: "user", ok: function (s) { return !!s.exIds.basics; } },
+    { id: "law", t: "Знавець закону", d: "Скласти іспит «Закон для продавця»", ic: "doc", ok: function (s) { return !!s.exIds.zpp; } },
+    { id: "talk", t: "Майстер діалогу", d: "5 сценаріїв тренажера на 80%+", ic: "chat", ok: function (s) { return s.trTop >= 5; } },
+    { id: "week", t: "Тиждень без пропусків", d: "7 днів навчання поспіль", ic: "flame", ok: function (s) { return s.st >= 7; } },
+    { id: "rev", t: "Пам'ять як сталь", d: "10 разів пройти питання дня", ic: "target", ok: function (s) { return s.rv >= 10; } },
+    { id: "l25", t: "Чверть сотні", d: "25 уроків пройдено", ic: "check", ok: function (s) { return s.les >= 25; } },
+    { id: "ex5", t: "Товарний експерт", d: "5 іспитів складено", ic: "devices", ok: function (s) { return s.ex >= 5; } },
+    { id: "l100", t: "Сотня", d: "100 уроків пройдено", ic: "chart", ok: function (s) { return s.les >= 100; } },
+    { id: "master", t: "Майстер JustBuy", d: "Найвищий рівень Академії", ic: "target", ok: function (s) { return lvl(s.xp).i === LEVELS.length - 1; } }
+  ];
+  function flame(sz) { return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.2-.6 5-2 6.6C8.6 10.2 7 12 7 14.5A5 5 0 0 0 12 20a5 5 0 0 0 5-5.3c0-2.2-1.2-3.6-2-4.7-.3 1.3-1 2.2-2 2.6.6-3.3-.2-6.6-1-10.6z"/></svg>'; }
+  function ring(pct, sz, txt) { var r = sz / 2 - 5, C = 2 * Math.PI * r; return '<svg class="ring" width="' + sz + '" height="' + sz + '" viewBox="0 0 ' + sz + " " + sz + '"><circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="6"/><circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="var(--red)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 ' + sz / 2 + " " + sz / 2 + ')"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="' + Math.round(sz / 3.4) + '" font-weight="800">' + txt + "</text></svg>"; }
+  function levelCard(s) {
+    var L = lvl(s.xp), got = BADGES.filter(function (b) { return b.ok(s); }).length;
+    return '<a class="lvl" href="#/me"><span class="lvl-r">' + ring(L.pct, 74, L.i + 1) + '</span><span class="t"><small>Рівень ' + (L.i + 1) + " · " + s.xp + ' балів</small><b>' + esc(L.name) + "</b><span>" + (L.next ? "До «" + esc(L.next) + "» ще " + L.need + " балів" : "Найвищий рівень. Ти приклад для команди") + '</span></span><span class="lvl-s"><span class="fl' + (s.st ? " on" : "") + '">' + flame(20) + "<b>" + s.st + '</b></span><span class="bd">' + got + "/" + BADGES.length + "</span></span></a>";
+  }
+  function badgesHtml(s) {
+    return '<div class="bdg">' + BADGES.map(function (b) { var ok = b.ok(s); return '<div class="bg' + (ok ? " ok" : "") + '"><span class="bi">' + (b.ic === "flame" ? flame(24) : ic(b.ic, 24)) + "</span><b>" + esc(b.t) + "</b><span>" + esc(b.d) + "</span></div>"; }).join("") + "</div>";
+  }
+  function gsnap() { var s = gstate(); return { xp: s.xp, li: lvl(s.xp).i, b: BADGES.filter(function (b) { return b.ok(s); }).map(function (b) { return b.id; }) }; }
+  function celebrate(before) {
+    var s = gstate(), L = lvl(s.xp), plus = s.xp - before.xp, nb = BADGES.filter(function (b) { return b.ok(s) && before.b.indexOf(b.id) < 0; }), up = L.i > before.li;
+    if (plus <= 0 && !nb.length) return;
+    var d = document.createElement("div"); d.className = "cele";
+    var conf = ""; for (var k = 0; k < 28; k++) conf += '<i style="left:' + (k * 37 % 100) + "%;animation-delay:" + (k % 7) * 0.08 + "s;background:" + ["#E30613", "#111", "#F5B400", "#fff"][k % 4] + '"></i>';
+    d.innerHTML = '<div class="cf">' + conf + '</div><div class="cbox">' + (up ? "<small>Новий рівень</small><h2>" + esc(L.name) + "</h2>" : "<small>Так тримати</small><h2>+" + plus + " балів</h2>") + ring(L.pct, 96, L.i + 1) + "<p>" + (L.next ? "До «" + esc(L.next) + "» ще " + L.need + " балів" : "Найвищий рівень Академії") + "</p>" + nb.map(function (b) { return '<div class="nb"><span class="bi">' + (b.ic === "flame" ? flame(22) : ic(b.ic, 22)) + "</span><span><b>" + esc(b.t) + "</b><br>" + esc(b.d) + "</span></div>"; }).join("") + '<button class="btn">Далі</button></div>';
+    document.body.appendChild(d);
+    setTimeout(function () { d.classList.add("on"); }, 20);
+    function close() { window.removeEventListener("hashchange", close); d.classList.remove("on"); setTimeout(function () { d.remove(); }, 250); }
+    window.addEventListener("hashchange", close);
+    d.querySelector("button").onclick = close; d.onclick = function (e) { if (e.target === d) close(); };
+  }
+
   var user = load(LS_USER, null);
   if (user && !user.first) user = null; // старий формат входу
   function fullName(u) { return (u.first + " " + u.last).trim(); }
@@ -300,7 +351,7 @@
     else if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(noEmoji(ll.title)) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
     var due = dueKeys().length, dd = load("jb_daily", "") === String(dayN());
     h += '<a class="daily" href="#/review"><span class="ic">' + ic("target", 22) + '</span><span class="t"><b>' + (due ? "Повторення: " + due + " " + (due === 1 ? "питання" : due < 5 ? "питання" : "питань") : dd ? "Питання дня пройдено" : "3 питання дня") + "</b><span>" + (due ? "Питання, де ти помилявся. Повтори, щоб не забути" : dd ? "Завтра будуть нові. Можна пройти ще раз" : "1 хвилина, щоб тримати знання свіжими") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
-    if (!fresh) h += '<div class="stats"><div><b>' + T.pct + "%</b>навчання пройдено</div><div><b>" + streak() + "</b>днів поспіль</div><div><b>" + VCATS().filter(examPassed).length + "</b>іспитів складено</div></div>";
+    h += levelCard(gstate());
     if (isLead()) h += '<a class="space lead" href="#/team"><span class="ic">' + ic("chart", 26) + '</span><span class="t"><b>Команда</b><span>Хто як навчається, найважчі питання, KPI і що оновити в контенті</span><small>Для керівника</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     var path = ["basics", "sales", "phones", "stations"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
     var pathHtml = '<div class="group"><h2>Твій шлях новачка' + (pathT.pct ? ' <span class="pct">' + pathT.pct + "%</span>" : "") + '</h2><p class="sub">Спочатку стандарти і навички продажу, далі головні категорії магазину.</p><div class="path">';
@@ -506,14 +557,16 @@
       });
     }
     function finish() {
+      var g0 = gsnap();
       markActive();
       var pct = Math.round(right / qs.length * 100);
       if (review) {
+        if (load("jb_daily", "") !== String(dayN())) save("jb_revn", load("jb_revn", 0) + 1);
         save("jb_daily", String(dayN()));
         var hr = "<h1>" + esc(title) + '</h1><div class="card" style="text-align:center"><div class="score">' + right + " / " + qs.length + "</div><p>" + (wrong.length ? "Питання з помилками повернуться завтра. Так знання закріплюються." : "Усе правильно. Наступне повторення через кілька днів.") + "</p></div>";
         if (wrong.length) hr += '<h2>Перечитай</h2><div class="list">' + wrong.map(function (q) { var x = qmap()[q.k]; return x ? '<a class="row" href="#/c/' + x.c.id + "/l/" + x.l.id + '"><span class="t"><b>' + esc(noEmoji(x.l.title)) + "</b><span>" + esc(x.c.title) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : ""; }).join("") + "</div>";
         hr += '<div class="btns">' + (dueKeys().length ? '<a class="btn" href="#/review">Ще повторення</a>' : "") + '<a class="btn ghost" href="#/">На головну</a></div>';
-        shell(title, true, hr); return;
+        shell(title, true, hr); celebrate(g0); return;
       }
       var pass = pct >= (CFG.PASS_PERCENT || 80);
       var k = bestKey(c.id, testId);
@@ -522,7 +575,7 @@
       var li = -1; c.lessons.forEach(function (l, n) { if (l.id === testId) li = n; });
       var nxt = li >= 0 ? c.lessons[li + 1] : null;
       h += '<div class="btns">' + (pass && nxt ? '<a class="btn" href="#/c/' + c.id + "/l/" + nxt.id + '">Далі: ' + esc(nxt.title) + "</a>" : "") + (pass && li >= 0 && !nxt ? '<a class="btn" href="#/c/' + c.id + '/exam">Скласти іспит розділу</a>' : "") + '<button class="btn' + (pass ? " ghost" : "") + '" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/c/' + c.id + '">До уроків</a></div>';
-      shell(title, true, h);
+      shell(title, true, h); if (pass) celebrate(g0);
       document.getElementById("rt").onclick = function () { runQuiz(c, testId, title, questions); };
       if (CFG.API_URL) {
         api({ action: "result", id: user.id, pin: user.pin, cat: c.id, catTitle: c.title, test: testId, testTitle: title, score: right, max: qs.length, pct: pct, wrong: wrong.slice(0, 6).map(function (q) { return q.k + "~" + q.q.slice(0, 70); }).join("\n") })
@@ -1005,6 +1058,7 @@
       });
     }
     function fin() {
+      var g0 = gsnap();
       markActive();
       var pct = Math.round(pts / (t.steps.length * 2) * 100), tr = load("jb_train", {});
       if (tr[t.id] == null || pct > tr[t.id]) { tr[t.id] = pct; save("jb_train", tr); }
@@ -1012,7 +1066,7 @@
       var h = "<h1>" + esc(t.title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + "%</div><p>" + (pct >= 80 ? "Сильна розмова. Так і працюй з клієнтом." : pct >= 60 ? "Непогано. Пройди ще раз і обирай найсильніші відповіді." : "Пройди ще раз: подивись, що спрацювало б краще.") + "</p></div>";
       if (t.rule) h += '<div class="note tip">' + esc(t.rule) + "</div>";
       h += '<div class="btns">' + (nx ? '<a class="btn" href="#/train/' + nx.id + '">Далі: ' + esc(nx.title) + "</a>" : "") + '<button class="btn ghost" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/train' + (t.lead ? "/lead" : "") + '">Усі ситуації</a></div>';
-      shell(t.title, true, h);
+      shell(t.title, true, h); if (pct >= 60) celebrate(g0);
       document.getElementById("rt").onclick = function () { i = -1; pts = 0; log = []; draw(); };
       if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "trainer", catTitle: "Тренажер діалогів", test: t.id, testTitle: t.title, score: pts, max: t.steps.length * 2, pct: pct }).catch(function () {});
     }
@@ -1127,6 +1181,7 @@
     var pass = PASS(), T = totals(VCATS());
     var h = '<div class="me-head"><div class="avatar">' + esc(initials(user)) + "</div><div><h1>" + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub" style="margin:4px 0 0">' + esc(user.role) + "</p>" : "") + "</div></div>";
     h += '<div class="stats"><div><b>' + T.pct + "%</b>" + T.done + " з " + T.total + ' уроків</div><div><b>' + VCATS().filter(examPassed).length + "</b>іспитів з " + VCATS().length + '</div><div><b>' + streak() + "</b>днів поспіль</div></div>";
+    var GS = gstate(); h += levelCard(GS) + '<h2>Досягнення</h2>' + badgesHtml(GS) + '<p class="sub" style="font-size:13px">Бали: урок +10, іспит +40, сценарій тренажера +15, питання дня +5, кожен день навчання +5.</p>';
     h += '<div class="list"><a class="row" href="#/onboard"><span class="t"><b>План новачка</b><span>Виконано ' + onbPct() + '%</span></span><span class="chev">' + ic("next", 18) + '</span></a><a class="row" href="#/train"><span class="t"><b>Тренажер діалогів</b><span>' + Object.keys(load("jb_train", {})).length + " з " + (JB.TRAIN || []).length + ' ситуацій</span></span><span class="chev">' + ic("next", 18) + "</span></a>" + (isLead() ? '<a class="row" href="#/team"><span class="t"><b>Команда</b><span>Прогрес співробітників, найважчі питання, KPI</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : "") + "</div>";
     h += '<h2>Прогрес за розділами</h2><div style="border-top:1px solid var(--line)">';
     VCATS().forEach(function (c) {

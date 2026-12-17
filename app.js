@@ -20,8 +20,8 @@
       var v = (JB.VIS || {})[l.id]; if (!v) return;
       var out = [];
       for (var i = 0; i <= l.blocks.length; i++) {
-        v.forEach(function (x) { if (x[0] === i || (i === l.blocks.length && x[0] > i)) out.push(x[1]); });
-        if (i < l.blocks.length && !v.some(function (x) { return x[0] === i && x[2] === "rep"; })) out.push(l.blocks[i]);
+        v.forEach(function (x) { if ((x[0] === i || (i === l.blocks.length && x[0] > i)) && x[2] !== "del") out.push(x[1]); });
+        if (i < l.blocks.length && !v.some(function (x) { return x[0] === i && (x[2] === "rep" || x[2] === "del"); })) out.push(l.blocks[i]);
       }
       l.blocks = out;
     });

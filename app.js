@@ -242,12 +242,10 @@
     ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
   ];
   var SPACES = [
-    { id: "learn", title: "Навчання продажу", sub: "Стандарти, навички продажу і всі товарні категорії", icon: "book",
-      groups: GROUPS.filter(function (g) { return g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
-    { id: "service", title: "Сервіс", sub: "Робота сервіс-менеджера: приймання, перевірка товару, конфлікти", icon: "wrench",
-      groups: [["Посада", ["sm"], [["reg", "Регламент сервісу"]]]] },
-    { id: "sklad", title: "Склад", sub: "Процеси складу, хто що робить, шпаргалки і нагадування", icon: "box",
-      groups: [["Процеси", ["sklad"], [["reg", "Регламенти складу"]]]] },
+    { id: "sales", title: "Продажі і клієнт", sub: "Стандарти JustBuy, навички продажу, закон для продавця, тренажер діалогів і план новачка", icon: "chat",
+      groups: [["Стандарти і навички", ["basics", "sales"]], ["Закон для продавця", ["zpp"]]] },
+    { id: "learn", title: "Товари", sub: "Усі категорії техніки: будова, підбір під клієнта, моделі і допродаж", icon: "devices",
+      groups: GROUPS.filter(function (g) { return g[0] !== "Основи продажу" && g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
     { id: "lead", title: "Школа керівника", sub: "Люди, гроші, процеси: для керівників і тих, хто хоче ними стати", icon: "target",
       groups: [["Основа", ["mg-role"]], ["Три зони відповідальності", ["mg-people", "mg-money", "mg-process"]], ["Навички керівника", ["mg-customer", "mg-conflict", "mg-burnout"]]] },
     { id: "docs", title: "Документи", sub: "Закони, регламенти, положення і договори", icon: "doc",
@@ -268,10 +266,10 @@
   function viewSpace(id) {
     var s = SPACES.filter(function (x) { return x.id === id; })[0]; if (!s) return viewHome();
     var h = '<div class="hello"><p class="eyebrow">Розділ</p><h1>' + esc(s.title) + '</h1><p class="sub">' + esc(s.sub) + "</p></div>";
-    if (id === "learn") h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
+    h += groupsHtml(s.groups);
     if (id === "lead") { var LT = (JB.TRAIN || []).filter(function (t) { return t.lead; }), trd = load("jb_train", {}), ld = LT.filter(function (t) { return trd[t.id] != null; }).length;
       h += '<div class="group"><h2>Практика</h2><div class="grid"><a class="tile" href="#/train/lead"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер керівника</b><span class="meta">' + LT.length + ' управлінських ситуацій</span><div class="bar"><i style="width:' + (LT.length ? Math.round(ld / LT.length * 100) : 0) + '%"></i></div><span class="meta' + (ld ? "" : " go") + '">' + (ld ? "Пройдено " + ld + " з " + LT.length : "Почати") + '</span></a><a class="tile" href="#/c/mg-money/calc"><span class="ic">' + ic("chart", 24) + '</span><b>Калькулятор продажів</b><span class="meta">ТО = Тр × КОП × СрЧ: що дасть +5% до кожного</span><div class="bar"><i style="width:0"></i></div><span class="meta go">Порахувати</span></a></div></div>'; }
-    h += groupsHtml(s.groups);
+    if (id === "sales") h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
     if (id === "learn") {
       var used = {}; s.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); });
       SPACES.forEach(function (o) { o.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); }); });
@@ -323,7 +321,6 @@
     });
     SOON_SPACES.forEach(function (s) { h += '<div class="space soon"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + "</span><small>Скоро</small></span></div>"; });
     h += "</div></div>";
-    h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
     if (pathDone) h += pathHtml;
     shell("", false, h);
     var sq = document.getElementById("sq");

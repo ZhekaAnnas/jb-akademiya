@@ -455,3 +455,12 @@ details.onb summary .ic.ok{color:var(--ok)}
 .sc-f{font-size:17px;margin-bottom:6px}
 .card select#sc-d{font:inherit;font-weight:700;color:var(--red);border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card)}
 @media (max-width:420px){.sc-in{grid-template-columns:1fr}}
+/* візуальні списки: картки замість суцільного тексту */
+.vl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
+.vi{display:flex;gap:12px;align-items:flex-start;background:var(--fill);border-radius:var(--r-s);padding:14px 16px;line-height:1.4}
+.vi .vn{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--page);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;margin-top:1px}
+.vl:not(.num) .vi .vn{background:var(--red-soft);color:var(--red)}
+.vl.num .vi:last-child .vn{background:var(--red);color:#fff}
+.vi b{display:block;font-size:16px;margin-bottom:2px}
+.vi span{font-size:15px;color:var(--ink2)}
+.vi div>span{display:block}

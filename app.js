@@ -21,7 +21,7 @@
       var out = [];
       for (var i = 0; i <= l.blocks.length; i++) {
         v.forEach(function (x) { if (x[0] === i || (i === l.blocks.length && x[0] > i)) out.push(x[1]); });
-        if (i < l.blocks.length) out.push(l.blocks[i]);
+        if (i < l.blocks.length && !v.some(function (x) { return x[0] === i && x[2] === "rep"; })) out.push(l.blocks[i]);
       }
       l.blocks = out;
     });
@@ -367,7 +367,17 @@
       switch (b.t) {
         case "p": return "<p>" + b.v + "</p>";
         case "h": return '<h3 id="h' + (HN++) + '">' + noEmoji(b.v) + "</h3>";
-        case "list": return "<ul>" + b.v.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
+        case "list": {
+          var bold = b.v.filter(function (x) { return /^<b>/.test(x); }).length;
+          if (b.v.length >= 3) {
+            var numbered = b.v.every(function (x) { return /^<b>\s*\d+[.)]/.test(x); });
+            return '<div class="vl' + (numbered ? " num" : "") + '">' + b.v.map(function (x, i) {
+              var m = /^<b>([\s\S]*?)<\/b>\s*[:.,–—-]?\s*([\s\S]*)$/.exec(x), hd = m ? m[1].replace(/^\s*\d+[.)]\s*/, "") : "", rest = m ? m[2] : x;
+              return '<div class="vi"><span class="vn">' + (numbered ? i + 1 : ic("check", 14)) + '</span><div>' + (hd ? "<b>" + hd + "</b>" : "") + (rest ? "<span>" + rest.charAt(0).toUpperCase() + rest.slice(1) + "</span>" : "") + "</div></div>";
+            }).join("") + "</div>";
+          }
+          return "<ul>" + b.v.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
+        }
         case "tip": return '<div class="note tip">' + b.v + "</div>";
         case "warn": return '<div class="note warn">' + b.v + "</div>";
         case "example": return '<div class="note ex">' + b.v + "</div>";

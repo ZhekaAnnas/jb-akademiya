@@ -47,7 +47,7 @@
     doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
     logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'
   };
-  var CAT = { basics: "store", sales: "chat", stations: "battery", inverters: "sine", generators: "engine", printers3d: "cube", photo: "camera", action: "actioncam", drones: "drone", phones: "phone", audio: "headphones", speakers: "speaker", wifi: "wifi", gadgets: "watch", apple: "devices", laptops: "laptop", pc: "desktop", pcparts: "chip", monitors: "monitor", tv: "tv", etransport: "scooter", smallhome: "vacuum", consoles: "gamepad", vr: "vr", zpp: "scale", sm: "wrench", sklad: "box", reg: "folder", docs: "doc" };
+  var CAT = { basics: "store", sales: "chat", stations: "battery", inverters: "sine", generators: "engine", printers3d: "cube", photo: "camera", action: "actioncam", drones: "drone", phones: "phone", audio: "headphones", speakers: "speaker", wifi: "wifi", gadgets: "watch", apple: "devices", laptops: "laptop", pc: "desktop", pcparts: "chip", monitors: "monitor", tv: "tv", etransport: "scooter", smallhome: "vacuum", consoles: "gamepad", vr: "vr", zpp: "scale", sm: "wrench", sklad: "box", reg: "folder", docs: "doc", "mg-role": "target", "mg-people": "user", "mg-money": "chart", "mg-process": "check", "mg-customer": "search", "mg-conflict": "chat", "mg-burnout": "battery" };
   window.JB_ICON = function (name, size) {
     var s = size || 24;
     return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.book) + "</svg>";

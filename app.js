@@ -138,7 +138,7 @@
   document.addEventListener("error", function (e) { var t = e.target; if (t && t.tagName === "IMG" && !t.getAttribute("data-ph")) { t.setAttribute("data-ph", "1"); t.src = IMG_PH; } }, true);
   var NAV = 0;
   window.addEventListener("hashchange", function () { NAV++; });
-  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "st") return p.length > 1 && p[1] ? "#/st" : "#/"; if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; if (p[0] === "train" && p[1]) return "#/train"; return "#/"; }
+  function parentOf(h) { var p = (h || "").replace(/^#\//, "").split("/"); if (p[0] === "st") return p.length > 1 && p[1] ? "#/st" : "#/"; if (p[0] === "c" && p.length > 2) return "#/c/" + p[1]; if (p[0] === "c") return "#/s/" + spaceOf(p[1]).id; if (p[0] === "train" && p[1]) { var tt = (JB.TRAIN || []).filter(function (t) { return t.id === p[1]; })[0]; return p[1] === "lead" ? "#/s/lead" : tt && tt.lead ? "#/train/lead" : "#/train"; } return "#/"; }
   function topnav() {
     var h = location.hash || "#/", s = h.indexOf("#/search") === 0, m = h.indexOf("#/me") === 0;
     return '<nav class="topnav"><a class="' + (!s && !m ? "on" : "") + '" href="#/">Головна</a><a class="' + (s ? "on" : "") + '" href="#/search/">' + ic("search", 16) + 'Пошук</a><a class="' + (m ? "on" : "") + '" href="#/me">Мій прогрес</a></nav>';
@@ -248,6 +248,8 @@
       groups: [["Посада", ["sm"], [["reg", "Регламент сервісу"]]]] },
     { id: "sklad", title: "Склад", sub: "Процеси складу, хто що робить, шпаргалки і нагадування", icon: "box",
       groups: [["Процеси", ["sklad"], [["reg", "Регламенти складу"]]]] },
+    { id: "lead", title: "Школа керівника", sub: "Люди, гроші, процеси: для керівників і тих, хто хоче ними стати", icon: "target",
+      groups: [["Основа", ["mg-role"]], ["Три зони відповідальності", ["mg-people", "mg-money", "mg-process"]], ["Навички керівника", ["mg-customer", "mg-conflict", "mg-burnout"]]] },
     { id: "docs", title: "Документи", sub: "Закони, регламенти, положення і договори", icon: "doc",
       groups: [["Закони", ["zpp"]], ["Внутрішні документи", [], [["reg", "Регламенти"], ["docs", "Положення і договори"]]]] }
   ];
@@ -267,6 +269,8 @@
     var s = SPACES.filter(function (x) { return x.id === id; })[0]; if (!s) return viewHome();
     var h = '<div class="hello"><p class="eyebrow">Розділ</p><h1>' + esc(s.title) + '</h1><p class="sub">' + esc(s.sub) + "</p></div>";
     if (id === "learn") h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
+    if (id === "lead") { var LT = (JB.TRAIN || []).filter(function (t) { return t.lead; }), trd = load("jb_train", {}), ld = LT.filter(function (t) { return trd[t.id] != null; }).length;
+      h += '<div class="group"><h2>Практика</h2><div class="grid"><a class="tile" href="#/train/lead"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер керівника</b><span class="meta">' + LT.length + ' управлінських ситуацій</span><div class="bar"><i style="width:' + (LT.length ? Math.round(ld / LT.length * 100) : 0) + '%"></i></div><span class="meta' + (ld ? "" : " go") + '">' + (ld ? "Пройдено " + ld + " з " + LT.length : "Почати") + '</span></a><a class="tile" href="#/c/mg-money/calc"><span class="ic">' + ic("chart", 24) + '</span><b>Калькулятор продажів</b><span class="meta">ТО = Тр × КОП × СрЧ: що дасть +5% до кожного</span><div class="bar"><i style="width:0"></i></div><span class="meta go">Порахувати</span></a></div></div>'; }
     h += groupsHtml(s.groups);
     if (id === "learn") {
       var used = {}; s.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); });
@@ -282,7 +286,7 @@
     return '<a class="tile" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 24) + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + (c.draft ? ' · <span class="draft">Чернетка</span>' : "") + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta' + (p ? "" : " go") + '">' + (p ? (examPassed(c) ? "Іспит складено" : "Пройдено " + p + "%") : "Почати") + "</span></a>";
   }
   function practiceTiles() {
-    var tr = load("jb_train", {}), T = JB.TRAIN || [], td = T.filter(function (x) { return tr[x.id] != null; }).length, due = dueKeys().length;
+    var tr = load("jb_train", {}), T = (JB.TRAIN || []).filter(function (t) { return !t.lead; }), td = T.filter(function (x) { return tr[x.id] != null; }).length, due = dueKeys().length;
     return '<a class="tile" href="#/train"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер діалогів</b><span class="meta">' + T.length + " ситуацій з клієнтом</span>" + '<div class="bar"><i style="width:' + (T.length ? Math.round(td / T.length * 100) : 0) + '%"></i></div><span class="meta' + (td ? "" : " go") + '">' + (td ? "Пройдено " + td + " з " + T.length : "Почати") + "</span></a>" +
       '<a class="tile" href="#/review"><span class="ic">' + ic("target", 24) + '</span><b>Повторення</b><span class="meta">' + (due ? due + " питань чекають" : "3 питання дня") + '</span><div class="bar"><i style="width:0"></i></div><span class="meta go">1–2 хв</span></a>' +
       '<a class="tile" href="#/onboard"><span class="ic">' + ic("check", 24) + '</span><b>План новачка</b><span class="meta">Перший день і тиждень, чек-лист наставника</span><div class="bar"><i style="width:' + onbPct() + '%"></i></div><span class="meta' + (onbPct() ? "" : " go") + '">' + (onbPct() ? "Виконано " + onbPct() + "%" : "Відкрити") + "</span></a>";
@@ -331,7 +335,7 @@
   /* ---------- category ---------- */
   var TABS = [["learn", "Уроки"], ["cheat", "Швидкі відповіді"], ["sku", "Моделі"], ["calc", "Калькулятор"], ["obj", "Заперечення"], ["dict", "Словник"], ["exam", "Іспит"]];
   function tabs(c, on) {
-    return '<div class="tabs" role="navigation" aria-label="Розділи теми">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators") && (t[0] !== "sku" || (c.sku && c.sku.length)) && (t[0] !== "cheat" || (c.cheats && c.cheats.length)) && (t[0] !== "obj" || (c.objections && c.objections.length)); }).map(function (t) {
+    return '<div class="tabs" role="navigation" aria-label="Розділи теми">' + TABS.filter(function (t) { return (t[0] !== "calc" || c.id === "stations" || c.id === "generators" || c.id === "mg-money") && (t[0] !== "sku" || (c.sku && c.sku.length)) && (t[0] !== "cheat" || (c.cheats && c.cheats.length)) && (t[0] !== "obj" || (c.objections && c.objections.length)); }).map(function (t) {
       return '<button class="tab' + (t[0] === on ? " on" : "") + '"' + (t[0] === on ? ' aria-current="page"' : "") + ' onclick="location.hash=\'#/c/' + c.id + "/" + t[0] + '\'">' + t[1] + "</button>";
     }).join("") + "</div>";
   }
@@ -664,6 +668,7 @@
   }
 
   function viewCalc(c) {
+    if (c.id === "mg-money") return viewSalesCalc(c);
     useCalc(c);
     var PR = GEN ? GPRESETS : PRESETS;
     var h = tabs(c, "calc") + (GEN ? '<h1>Калькулятор генератора</h1><p class="sub">Відміть прилади клієнта і скільки годин немає світла. Покажемо потрібну потужність, тип генератора, орієнтовну витрату пального і наші моделі.</p>' : '<h1>Калькулятор станції</h1><p class="sub">Відміть прилади клієнта і скільки годин немає світла. Одразу покажемо наші станції, які впораються.</p>');
@@ -842,6 +847,29 @@
   }
 
 
+  /* ---------- калькулятор формули продажів ---------- */
+  var SC = load("jb_scalc", { tr: 500, chk: 100, to: 600000, units: 160, d: 5 });
+  function viewSalesCalc(c) {
+    function num(v) { return Math.round(v).toLocaleString("uk-UA"); }
+    var h = tabs(c, "calc") + '<h1>Калькулятор продажів</h1><p class="sub">Введи цифри свого магазину за однаковий період (день, тиждень чи місяць). Калькулятор розкладе ТО на множники і покаже, що дасть покращення кожного.</p>';
+    h += '<div class="card sc-in"><label>Трафік, людей<input type="number" min="0" id="sc-tr" value="' + SC.tr + '"></label><label>Кількість чеків<input type="number" min="0" id="sc-chk" value="' + SC.chk + '"></label><label>ТО, грн<input type="number" min="0" id="sc-to" value="' + SC.to + '"></label><label>Продано одиниць товару<input type="number" min="0" id="sc-un" value="' + SC.units + '"></label></div><div id="sc-out"></div>';
+    shell("Калькулятор продажів", true, h);
+    function draw() {
+      var tr = +document.getElementById("sc-tr").value || 0, chk = +document.getElementById("sc-chk").value || 0, to = +document.getElementById("sc-to").value || 0, un = +document.getElementById("sc-un").value || 0;
+      SC.tr = tr; SC.chk = chk; SC.to = to; SC.units = un; save("jb_scalc", SC);
+      var kop = tr ? chk / tr : 0, sch = chk ? to / chk : 0, asp = un ? to / un : 0, upt = chk ? un / chk : 0, d = SC.d / 100;
+      var o = '<div class="stats sc-k"><div><b>' + (kop * 100).toFixed(1).replace(".", ",") + "%</b>КОП</div><div><b>" + num(sch) + "</b>СрЧ, грн</div><div><b>" + num(asp) + "</b>ASP, грн</div><div><b>" + upt.toFixed(2).replace(".", ",") + "</b>товарів у чеку</div></div>";
+      o += '<div class="card"><div class="sc-f">ТО = ' + num(tr) + " × " + (kop * 100).toFixed(1).replace(".", ",") + "% × " + num(sch) + " = <b>" + num(tr * kop * sch) + ' грн</b></div><h3>Що дасть покращення на <select id="sc-d">' + [3, 5, 10, 15, 20].map(function (x) { return '<option value="' + x + '"' + (x === SC.d ? " selected" : "") + ">+" + x + "%</option>"; }).join("") + "</select></h3>";
+      var base = tr * kop * sch, rows = [["Трафік", base * d, "чистота і видимість, вільний вхід, карти і відгуки, повернення постійних"], ["КОП", base * d, "вітаємось першими, потреба, аналог або замовлення, пропозиція купити кожному, люди в пік"], ["Середній чек", base * d, "2–3 варіанти в різних цінах, кредит і оплата частинами, комплект і сервіси"], ["Усі три разом", base * (Math.pow(1 + d, 3) - 1), "множники перемножуються, тому ефект більший за суму"]];
+      o += '<div class="tbl"><table><thead><tr><th>Якщо +' + SC.d + '% до</th><th>Приріст ТО</th><th>Як цього досягти</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td data-label="Множник"><b>' + r[0] + '</b></td><td data-label="Приріст ТО">+' + num(r[1]) + " грн</td><td data-label=\"Як\">" + r[2] + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+      o += '<div class="note tip">Без лічильника відвідувачів трафік можна рахувати вручну тиждень: продавець у Welcome-зоні ставить позначку на кожного, хто зайшов.</div>';
+      document.getElementById("sc-out").innerHTML = o;
+      document.getElementById("sc-d").onchange = function () { SC.d = +this.value; draw(); };
+    }
+    $app.querySelectorAll(".sc-in input").forEach(function (i) { i.oninput = draw; });
+    draw();
+  }
+
   /* ---------- повторення ---------- */
   function viewReview() {
     var m = qmap(), keys = dueKeys(), daily = !keys.length;
@@ -932,8 +960,11 @@
   }
 
   /* ---------- тренажер діалогів ---------- */
-  function viewTrainList() {
-    var T = JB.TRAIN || [], tr = load("jb_train", {});
+  function viewTrainList(lead) {
+    var T = (JB.TRAIN || []).filter(function (t) { return !!t.lead === !!lead; }), tr = load("jb_train", {});
+    if (lead) { var hl = '<p class="eyebrow">Школа керівника</p><h1>Тренажер керівника</h1><p class="sub">Управлінські ситуації: команда, конфлікти, цифри, власник. Обираєш дію і одразу бачиш наслідок. 3–5 хвилин на ситуацію.</p><div class="list">';
+      T.forEach(function (t) { var r = tr[t.id]; hl += '<a class="row" href="#/train/' + t.id + '"><span class="t"><b>' + esc(t.title) + "</b><span>" + t.steps.length + " кроки</span></span>" + (r != null ? '<span class="badge' + (r >= 80 ? " ok" : "") + '">' + r + "%</span>" : "") + '<span class="chev">' + ic("next", 18) + "</span></a>"; });
+      shell("Тренажер керівника", true, hl + '</div><p class="sub" style="margin-top:18px"><a href="#/train">Тренажер діалогів з клієнтом →</a></p>'); return; }
     var h = '<p class="eyebrow">Практика</p><h1>Тренажер діалогів</h1><p class="sub">Клієнт говорить, ти обираєш відповідь. Одразу бачиш, як він реагує і що спрацювало б краще. 3–5 хвилин на ситуацію.</p><div class="list">';
     T.forEach(function (t) { var r = tr[t.id]; h += '<a class="row" href="#/train/' + t.id + '"><span class="t"><b>' + esc(t.title) + "</b><span>" + esc(t.where) + " · " + t.steps.length + " кроки</span></span>" + (r != null ? '<span class="badge' + (r >= 80 ? " ok" : "") + '">' + r + "%</span>" : "") + '<span class="chev">' + ic("next", 18) + "</span></a>"; });
     shell("Тренажер", true, h + "</div>");
@@ -942,12 +973,12 @@
     var t = (JB.TRAIN || []).filter(function (x) { return x.id === id; })[0]; if (!t) return viewTrainList();
     var i = -1, pts = 0, log = [];
     function draw() {
-      var h = '<p class="eyebrow">Тренажер · ' + esc(t.where) + "</p><h1>" + esc(t.title) + "</h1>";
+      var h = '<p class="eyebrow">' + (t.lead ? "Тренажер керівника" : "Тренажер · " + esc(t.where)) + "</p><h1>" + esc(t.title) + "</h1>";
       if (i < 0) { h += '<div class="card"><b>Ситуація</b><p style="margin:6px 0 0">' + esc(t.ctx) + '</p></div><button class="btn block" id="go">Почати</button>'; shell(t.title, true, h); document.getElementById("go").onclick = function () { i = 0; draw(); }; return; }
       var st = t.steps[i], opts = shuffle(st.o.map(function (o, k) { return { o: o, k: k }; }));
       h += '<div class="qbar"><i style="width:' + Math.round(i / t.steps.length * 100) + '%"></i></div>';
-      log.forEach(function (l) { h += '<div class="bub cl">' + esc(l[0]) + '</div><div class="bub me">' + esc(l[1]) + "</div>"; });
-      h += '<div class="bub cl">' + esc(st.c) + '</div><p class="sub" style="font-size:14px;margin:14px 0 4px">Що відповіси?</p>';
+      log.forEach(function (l) { h += '<div class="bub cl" data-who="' + esc(t.who || "Клієнт") + '">' + esc(l[0]) + '</div><div class="bub me">' + esc(l[1]) + "</div>"; });
+      h += '<div class="bub cl" data-who="' + esc(t.who || "Клієнт") + '">' + esc(st.c) + '</div><p class="sub" style="font-size:14px;margin:14px 0 4px">' + (t.lead ? "Що зробиш?" : "Що відповіси?") + "</p>";
       opts.forEach(function (x) { h += '<button class="opt" data-k="' + x.k + '">' + esc(x.o[0]) + "</button>"; });
       h += '<div id="fb"></div>';
       shell(t.title, true, h);
@@ -970,10 +1001,10 @@
       markActive();
       var pct = Math.round(pts / (t.steps.length * 2) * 100), tr = load("jb_train", {});
       if (tr[t.id] == null || pct > tr[t.id]) { tr[t.id] = pct; save("jb_train", tr); }
-      var T = JB.TRAIN || [], nx = T[T.indexOf(t) + 1];
+      var T = (JB.TRAIN || []).filter(function (x) { return !!x.lead === !!t.lead; }), nx = T[T.indexOf(t) + 1];
       var h = "<h1>" + esc(t.title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + "%</div><p>" + (pct >= 80 ? "Сильна розмова. Так і працюй з клієнтом." : pct >= 60 ? "Непогано. Пройди ще раз і обирай найсильніші відповіді." : "Пройди ще раз: подивись, що спрацювало б краще.") + "</p></div>";
       if (t.rule) h += '<div class="note tip">' + esc(t.rule) + "</div>";
-      h += '<div class="btns">' + (nx ? '<a class="btn" href="#/train/' + nx.id + '">Далі: ' + esc(nx.title) + "</a>" : "") + '<button class="btn ghost" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/train">Усі ситуації</a></div>';
+      h += '<div class="btns">' + (nx ? '<a class="btn" href="#/train/' + nx.id + '">Далі: ' + esc(nx.title) + "</a>" : "") + '<button class="btn ghost" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/train' + (t.lead ? "/lead" : "") + '">Усі ситуації</a></div>';
       shell(t.title, true, h);
       document.getElementById("rt").onclick = function () { i = -1; pts = 0; log = []; draw(); };
       if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "trainer", catTitle: "Тренажер діалогів", test: t.id, testTitle: t.title, score: pts, max: t.steps.length * 2, pct: pct }).catch(function () {});
@@ -1479,7 +1510,7 @@
     if (p[0] === "s") return viewSpace(p[1]);
     if (p[0] === "review") return viewReview();
     if (p[0] === "onboard") return viewOnboard();
-    if (p[0] === "train") return p[1] ? viewTrain(p[1]) : viewTrainList();
+    if (p[0] === "train") return p[1] === "lead" ? viewTrainList(true) : p[1] ? viewTrain(p[1]) : viewTrainList();
     if (p[0] === "team") return viewTeam();
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c || !canSee(c)) return viewHome();

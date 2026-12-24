@@ -177,7 +177,7 @@
     document.title = (title ? title + " · " : "") + "Академія JustBuy";
   }
   function figZoom(f) {
-    var svg = f.querySelector("svg"); if (!svg) return;
+    var svg = f.querySelector("svg") || f.querySelector("img"); if (!svg) return;
     var d = document.createElement("div"); d.className = "figz";
     d.innerHTML = '<div class="figz-bar"><span>' + esc((f.querySelector("figcaption") || {}).textContent || "Схема") + '</span><button aria-label="Закрити">' + ic("x", 20) + '</button></div><div class="figz-in">' + svg.outerHTML + "</div>";
     function close() { d.remove(); document.removeEventListener("keydown", onk); document.body.style.overflow = ""; }
@@ -283,7 +283,7 @@
 
   /* ---------- home ---------- */
   var GROUPS = [
-    ["Основи продажу", ["basics", "sales"]],
+    ["Основи продажу", ["basics", "sales", "kasa"]],
     ["Посади і процеси", ["sm", "sklad"]],
     ["Документи і закони", ["zpp"], [["reg", "Регламенти"], ["docs", "Положення і договори"]]],
     ["Енергонезалежність", ["stations", "inverters", "generators"]],
@@ -293,8 +293,8 @@
     ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
   ];
   var SPACES = [
-    { id: "sales", title: "Продажі і клієнт", sub: "Стандарти JustBuy, навички продажу, закон для продавця, тренажер діалогів і план новачка", icon: "chat",
-      groups: [["Стандарти і навички", ["basics", "sales"]], ["Закон для продавця", ["zpp"]]] },
+    { id: "sales", title: "Продажі і клієнт", sub: "Стандарти JustBuy, навички продажу, каса, закон для продавця, тренажер діалогів і план новачка", icon: "chat",
+      groups: [["Стандарти і навички", ["basics", "sales"]], ["Каса: від А до Я", ["kasa"]], ["Закон для продавця", ["zpp"]]] },
     { id: "learn", title: "Товари", sub: "Усі категорії техніки: будова, підбір під клієнта, моделі і допродаж", icon: "devices",
       groups: GROUPS.filter(function (g) { return g[0] !== "Основи продажу" && g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
     { id: "lead", title: "Школа керівника", sub: "Люди, гроші, процеси: для керівників і тих, хто хоче ними стати", icon: "target",
@@ -434,6 +434,7 @@
         case "case": return '<div class="case"><b>' + noEmoji(b.title) + "</b>" + b.v + "</div>";
         case "template": return '<div class="tpl"><button class="copy" data-copy="' + esc(b.v) + '">' + ic("copy", 16) + "Копіювати</button>" + esc(b.v) + "</div>";
         case "table": return '<div class="tbl"><table><thead><tr>' + b.head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr></thead><tbody>" + b.rows.map(function (r) { return "<tr>" + r.map(function (x, k) { return '<td data-label="' + esc(strip(b.head[k] || "")) + '">' + x + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+        case "shot": return '<figure class="fig shot"><img src="' + esc(b.src) + '" alt="' + esc(b.cap || "Скріншот") + '" loading="lazy"><figcaption>' + esc(b.cap || "") + "</figcaption></figure>";
         case "fig": var f = (window.JB_FIGS || {})[b.fig]; return f ? '<figure class="fig">' + f.svg + "<figcaption>" + esc(b.cap || f.cap) + "</figcaption></figure>" : "";
         case "skus": return '<div class="pics-wrap"><div class="pics">' + b.ids.map(function (x) {
             var s = c && c.sku.filter(function (k) { return k.id === x[0]; })[0]; if (!s) return "";
@@ -1118,7 +1119,7 @@
       c.lessons.forEach(function (l) {
         add(4, c.title, l.title, "#/c/" + c.id + "/l/" + l.id, "Урок");
         l.blocks.forEach(function (b) {
-          if (b.t === "fig" || b.t === "skus") return;
+          if (b.t === "fig" || b.t === "skus" || b.t === "shot") return;
           var txt = b.t === "list" ? b.v.join(" · ") : b.t === "table" ? b.rows.map(function (r) { return r.join(" — "); }).join(" · ") : b.t === "case" ? b.title + ": " + b.v : b.v;
           add(b.t === "h" ? 3 : 1, c.title + " · " + l.title, txt, "#/c/" + c.id + "/l/" + l.id, "Урок");
         });

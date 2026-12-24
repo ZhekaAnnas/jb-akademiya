@@ -502,3 +502,8 @@ details.onb summary .ic.ok{color:var(--ok)}
 .cf i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;animation:cf 1.6s ease-in forwards}
 @keyframes cf{to{transform:translateY(110vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){.cf{display:none}.cbox{transition:none}}
+/* скріншоти */
+.fig.shot{padding:8px}
+.fig.shot img{display:block;width:100%;height:auto;border-radius:10px}
+.figz-in img{display:block;width:max(100%,900px);height:auto;margin:0 auto;border-radius:8px}
+@media (min-width:900px){.figz-in img{width:100%;max-width:1400px}}

@@ -321,14 +321,15 @@ function team_(p) {
   if (!LEAD_RE.test(me.role)) return { ok: false, error: 'Екран «Команда» доступний керівнику' };
   var staff = staff_().getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0] && isActive_(r[5]); });
   var by = {};
-  staff.forEach(function (r) { by[String(r[0])] = { id: String(r[0]), name: (String(r[1]) + ' ' + String(r[2])).trim(), role: String(r[4]), lessons: 0, exams: 0, trainer: 0, mentor: 0, last: null, _t: {} }; });
+  staff.forEach(function (r) { by[String(r[0])] = { id: String(r[0]), name: (String(r[1]) + ' ' + String(r[2])).trim(), role: String(r[4]), lessons: 0, exams: 0, trainer: 0, mentor: 0, last: null, res: {}, _t: {} }; });
   var rs = SpreadsheetApp.getActive().getSheetByName(SHEET_RESULTS);
   if (rs && rs.getLastRow() > 1) {
     rs.getRange(2, 1, rs.getLastRow() - 1, 12).getValues().forEach(function (r) {
       var u = by[String(r[1])]; if (!u) return;
       var d = r[0] instanceof Date ? r[0] : new Date(r[0]);
       if (!u.last || d > u.last) u.last = d;
-      var cat = String(r[10]), test = String(r[11]), k = cat + '/' + test, ok = Number(r[8]) >= PASS;
+      var cat = String(r[10]), test = String(r[11]), k = cat + '/' + test, sc = Number(r[8]) || 0, ok = sc >= PASS;
+      if (cat && test) { var e = u.res[k]; if (!e) u.res[k] = [sc, 1]; else { e[1]++; if (sc > e[0]) e[0] = sc; } }
       if (!ok || u._t[k]) return; u._t[k] = 1;
       if (cat === 'onboard') u.mentor++;
       else if (cat === 'trainer') u.trainer++;

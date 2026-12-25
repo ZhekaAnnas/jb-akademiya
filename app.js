@@ -1086,6 +1086,35 @@
 
   /* ---------- команда (для керівника) ---------- */
   function parseD(s) { var m = /(\d+)\.(\d+)\.(\d{4})/.exec(s || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
+  var TEAMRES = {};
+  function memberDetail(u) {
+    if (!u) return "";
+    var res = u.res;
+    if (!res) return '<p class="sub">Щоб бачити оцінки по темах, онови скрипт таблиці (Apps Script) до нової версії.</p>';
+    var cats = CATS.filter(function (c) { return !c.draft || isLead(); });
+    var rows = [], weak = [];
+    cats.forEach(function (c) {
+      var done = 0, sum = 0, cnt = 0, att = 0, ls = [];
+      c.lessons.forEach(function (l) {
+        var e = res[c.id + "/" + l.id];
+        if (e) { cnt++; sum += e[0]; att += e[1]; if (e[0] >= (CFG.PASS_PERCENT || 80)) done++; else weak.push({ c: c, l: l, s: e[0] }); }
+        ls.push({ l: l, e: e });
+      });
+      var ex = res[c.id + "/exam"];
+      if (!cnt && !ex) return;
+      rows.push({ c: c, done: done, n: c.lessons.length, avg: cnt ? Math.round(sum / cnt) : null, att: att, ex: ex, ls: ls });
+    });
+    if (!rows.length) return '<p class="sub">Ще не проходив жодного тесту.</p>';
+    rows.sort(function (a, b) { return b.done / b.n - a.done / a.n; });
+    var cls = function (s) { return s == null ? "" : s >= 90 ? " g" : s >= (CFG.PASS_PERCENT || 80) ? " y" : " r"; };
+    var h = '<div class="tmh"><span>Тема</span><span>Уроки</span><span>Сер.</span><span>Іспит</span></div>';
+    rows.forEach(function (r) {
+      h += '<div class="tmc"><div class="tmr"><span class="nm">' + esc(r.c.title) + '</span><span>' + r.done + "/" + r.n + '</span><span class="sc' + cls(r.avg) + '">' + (r.avg == null ? "—" : r.avg + "%") + '</span><span class="sc' + cls(r.ex && r.ex[0]) + '">' + (r.ex ? r.ex[0] + "%" + (r.ex[1] > 1 ? " ·" + r.ex[1] : "") : "—") + "</span></div>";
+      h += '<div class="tml">' + r.ls.map(function (x) { return '<div><span>' + esc(x.l.title) + '</span><span class="sc' + cls(x.e && x.e[0]) + '">' + (x.e ? x.e[0] + "%" + (x.e[1] > 1 ? " (спроб: " + x.e[1] + ")" : "") : "не проходив") + "</span></div>"; }).join("") + "</div></div>";
+    });
+    if (weak.length) h = '<div class="tmw"><b>Слабкі місця:</b> ' + weak.sort(function (a, b) { return a.s - b.s; }).slice(0, 5).map(function (w) { return esc(w.l.title) + " (" + w.s + "%)"; }).join(", ") + "</div>" + h;
+    return h + '<p class="sub" style="font-size:12px">Найкращий результат з усіх спроб. Натисни тему, щоб побачити уроки. Зелений 90%+, жовтий 80–89%, червоний нижче заліку.</p>';
+  }
   function viewTeam() {
     if (!isLead()) return viewHome();
     var stale = CATS.filter(function (c) { var d = parseD(c.updated); return !d || (Date.now() - d) / 864e5 > 30; });
@@ -1107,13 +1136,24 @@
       r.staff.sort(function (a, b) { return b.lessons - a.lessons; }).forEach(function (u) {
         var days = dd(u), p = Math.round(u.lessons / Math.max(nLessons, 1) * 100);
         var kpi = kc.length && u.kpi ? '<span class="tk">' + kc.map(function (k, n) { return esc(k) + ": " + esc(u.kpi[n] == null || u.kpi[n] === "" ? "—" : u.kpi[n]); }).join(" · ") + "</span>" : "";
-        x += '<div class="row tm"><span class="avatar sm">' + esc(initials({ first: u.name.split(" ")[0], last: u.name.split(" ")[1] || "" })) + '</span><span class="t"><b>' + esc(u.name) + "</b><span>" + esc(u.role || "") + " · " + u.lessons + " уроків · іспитів " + u.exams + " · тренажер " + u.trainer + " · навички " + u.mentor + "/" + MENTOR.length + "</span>" + kpi + '<div class="bar"><i style="width:' + Math.max(p, u.lessons ? 2 : 0) + '%"></i></div></span><span class="tl' + (days == null || days > 7 ? " late" : "") + '">' + (days == null ? "не почав" : days === 0 ? "сьогодні" : days + " дн.") + "</span></div>";
+        TEAMRES[u.id] = u;
+        x += '<div class="row tm" data-u="' + esc(u.id) + '" role="button" tabindex="0"><span class="avatar sm">' + esc(initials({ first: u.name.split(" ")[0], last: u.name.split(" ")[1] || "" })) + '</span><span class="t"><b>' + esc(u.name) + "</b><span>" + esc(u.role || "") + " · " + u.lessons + " уроків · іспитів " + u.exams + " · тренажер " + u.trainer + " · навички " + u.mentor + "/" + MENTOR.length + "</span>" + kpi + '<div class="bar"><i style="width:' + Math.max(p, u.lessons ? 2 : 0) + '%"></i></div></span><span class="tl' + (days == null || days > 7 ? " late" : "") + '">' + (days == null ? "не почав" : days === 0 ? "сьогодні" : days + " дн.") + "</span></div>";
       });
       x += "</div>";
       if (!kc.length) x += '<div class="note ex">Щоб бачити KPI поруч із навчанням, заповни аркуш «KPI» у таблиці: ID співробітника, місяць, далі показники (ТО, АСС %, Сервіси %). Колонки підтягнуться самі.</div>';
       x += "<h2>Найважчі питання</h2><p class=\"sub\">Де найчастіше помиляються. Якщо помилок багато, урок пояснює погано: переписуємо його.</p>";
       x += (r.hard || []).length ? '<div class="list">' + r.hard.map(function (q) { var m = qmap()[q.key], href = m ? "#/c/" + m.c.id + "/l/" + m.l.id : ""; return (href ? '<a class="row" href="' + href + '">' : '<div class="row">') + '<span class="t"><b>' + esc(m ? m.q.q : q.text) + "</b><span>" + esc(m ? m.c.title + " · " + noEmoji(m.l.title) : q.cat) + '</span></span><span class="badge' + (q.n >= 3 ? " red" : "") + '">' + q.n + " помил.</span>" + (href ? "</a>" : "</div>"); }).join("") + "</div>" : '<div class="card">Поки немає даних про помилки.</div>';
       tb.innerHTML = x;
+      tb.querySelectorAll(".row.tm").forEach(function (row) {
+        var tog = function () {
+          var nx = row.nextElementSibling;
+          if (nx && nx.classList.contains("tmd")) { nx.remove(); row.classList.remove("open"); return; }
+          var d = document.createElement("div"); d.className = "tmd"; d.innerHTML = memberDetail(TEAMRES[row.getAttribute("data-u")]);
+          row.after(d); row.classList.add("open");
+          d.querySelectorAll(".tmc").forEach(function (c) { c.onclick = function () { c.classList.toggle("open"); }; });
+        };
+        row.onclick = tog; row.onkeydown = function (e) { if (e.key === "Enter") tog(); };
+      });
     }).catch(function () { var tm = document.getElementById("tm"); if (tm) tm.textContent = "Немає зв'язку з таблицею."; });
   }
 

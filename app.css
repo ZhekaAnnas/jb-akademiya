@@ -507,3 +507,19 @@ details.onb summary .ic.ok{color:var(--ok)}
 .fig.shot img{display:block;width:100%;height:auto;border-radius:10px}
 .figz-in img{display:block;width:max(100%,900px);height:auto;margin:0 auto;border-radius:8px}
 @media (min-width:900px){.figz-in img{width:100%;max-width:1400px}}
+/* команда: деталі співробітника */
+.row.tm{cursor:pointer}
+.row.tm.open{background:#f6f6f6;border-radius:12px}
+.tmd{padding:4px 4px 16px 52px;font-size:14px}
+.tmh,.tmr{display:grid;grid-template-columns:1fr 56px 56px 72px;gap:8px;align-items:center}
+.tmh{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);padding:6px 0;border-bottom:1px solid var(--line)}
+.tmc{border-bottom:1px solid var(--line);cursor:pointer}
+.tmr{padding:9px 0}
+.tmr .nm{font-weight:600}
+.tml{display:none;padding:0 0 10px 10px}
+.tmc.open .tml{display:block}
+.tml div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:13px;color:var(--ink2)}
+.sc{font-weight:700;white-space:nowrap}
+.sc.g{color:#1a8a3a}.sc.y{color:#b7791f}.sc.r{color:var(--red)}
+@media(max-width:600px){.tmd{padding-left:0}.tmh,.tmr{grid-template-columns:1fr 44px 46px 58px}}
+.tmw{background:#FFF1F1;border-left:4px solid var(--red);border-radius:10px;padding:10px 12px;margin:8px 0 6px;font-size:13px;line-height:1.45}

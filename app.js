@@ -111,7 +111,9 @@
   /* ---------- ролі і видимість ---------- */
   function role() { return (user && user.role) || ""; }
   function isLead() { return /керівн|директор|адмін|власник|менеджер магаз/i.test(role()); }
+  function isStore() { return /продав|адмін|директор|керівн|власник|сервіс|касир/i.test(role()) && !/оператор|кол-центр|колцентр|склад/i.test(role()); }
   function canSee(c) {
+    if (c && c.store && !isStore()) return false;
     if (!c || !c.draft) return true;
     if (isLead()) return true;
     if (c.id === "sm") return /сервіс/i.test(role());
@@ -293,8 +295,10 @@
     ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
   ];
   var SPACES = [
-    { id: "sales", title: "Продажі і клієнт", sub: "Стандарти JustBuy, навички продажу, каса, закон для продавця, тренажер діалогів і план новачка", icon: "chat",
-      groups: [["Стандарти і навички", ["basics", "sales"]], ["Каса: від А до Я", ["kasa"]], ["Закон для продавця", ["zpp"]]] },
+    { id: "sales", title: "Продажі і клієнт", sub: "Стандарти JustBuy, навички продажу, закон для продавця, тренажер діалогів і план новачка", icon: "chat",
+      groups: [["Стандарти і навички", ["basics", "sales"]], ["Закон для продавця", ["zpp"]]] },
+    { id: "kasa", title: "Касова дисципліна", sub: "Тільки для співробітників магазину: зміна, чек у 1С, оплата, ліміт готівки, повернення, замовлення сайту", icon: "doc",
+      groups: [["Каса: від А до Я", ["kasa"]]] },
     { id: "learn", title: "Товари", sub: "Усі категорії техніки: будова, підбір під клієнта, моделі і допродаж", icon: "devices",
       groups: GROUPS.filter(function (g) { return g[0] !== "Основи продажу" && g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
     { id: "lead", title: "Школа керівника", sub: "Люди, гроші, процеси: для керівників і тих, хто хоче ними стати", icon: "target",
@@ -335,7 +339,7 @@
     return '<a class="tile" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 24) + "</span><b>" + esc(c.title) + '</b><span class="meta">' + uroky(c.lessons.length) + (c.draft ? ' · <span class="draft">Чернетка</span>' : "") + "</span>" + '<div class="bar"><i style="width:' + p + '%"></i></div><span class="meta' + (p ? "" : " go") + '">' + (p ? (examPassed(c) ? "Іспит складено" : "Пройдено " + p + "%") : "Почати") + "</span></a>";
   }
   function practiceTiles() {
-    var tr = load("jb_train", {}), T = (JB.TRAIN || []).filter(function (t) { return !t.lead; }), td = T.filter(function (x) { return tr[x.id] != null; }).length, due = dueKeys().length;
+    var tr = load("jb_train", {}), T = (JB.TRAIN || []).filter(function (t) { return !t.lead && (!t.store || isStore()); }), td = T.filter(function (x) { return tr[x.id] != null; }).length, due = dueKeys().length;
     return '<a class="tile" href="#/train"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер діалогів</b><span class="meta">' + T.length + " ситуацій з клієнтом</span>" + '<div class="bar"><i style="width:' + (T.length ? Math.round(td / T.length * 100) : 0) + '%"></i></div><span class="meta' + (td ? "" : " go") + '">' + (td ? "Пройдено " + td + " з " + T.length : "Почати") + "</span></a>" +
       '<a class="tile" href="#/review"><span class="ic">' + ic("target", 24) + '</span><b>Повторення</b><span class="meta">' + (due ? due + " питань чекають" : "3 питання дня") + '</span><div class="bar"><i style="width:0"></i></div><span class="meta go">1–2 хв</span></a>' +
       '<a class="tile" href="#/onboard"><span class="ic">' + ic("check", 24) + '</span><b>План новачка</b><span class="meta">Перший день і тиждень, чек-лист наставника</span><div class="bar"><i style="width:' + onbPct() + '%"></i></div><span class="meta' + (onbPct() ? "" : " go") + '">' + (onbPct() ? "Виконано " + onbPct() + "%" : "Відкрити") + "</span></a>";
@@ -899,13 +903,19 @@
     c.objections.forEach(function (o) { h += '<details class="obj"><summary>«' + esc(o.o) + '»</summary><ul>' + o.a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></details>"; });
     shell("Заперечення", true, h);
   }
-  function viewExam(c) {
+  function examSet(c) {
+    if (c.examPerLesson) { var out = []; c.lessons.forEach(function (l) { out = out.concat(shuffle(l.quiz.slice()).slice(0, c.examPerLesson)); }); return shuffle(out); }
     var all = []; c.lessons.forEach(function (l) { all = all.concat(l.quiz); });
-    var r = results[bestKey(c.id, "exam")];
-    var h = tabs(c, "exam") + '<h1>Іспит: ' + esc(c.title) + '</h1><div class="card"><p>' + Math.min(CFG.EXAM_SIZE || 12, all.length) + " випадкових питань з усіх уроків. Для заліку потрібно " + (CFG.PASS_PERCENT || 80) + "%.</p>" + (r != null ? "<p>Твій найкращий результат: <b>" + r + "%</b></p>" : "") + '<button class="btn block" id="ex">Почати іспит</button></div>';
-    shell("Іспит", true, h);
-    document.getElementById("ex").onclick = function () { runQuiz(c, "exam", "Іспит: " + c.title, shuffle(all).slice(0, CFG.EXAM_SIZE || 12)); };
+    return shuffle(all).slice(0, CFG.EXAM_SIZE || 12);
   }
+  function examN(c) { if (c.examPerLesson) return c.lessons.length * c.examPerLesson; var n = 0; c.lessons.forEach(function (l) { n += l.quiz.length; }); return Math.min(CFG.EXAM_SIZE || 12, n); }
+  function viewExam(c) {
+    var r = results[bestKey(c.id, "exam")];
+    var h = tabs(c, "exam") + '<h1>Іспит: ' + esc(c.title) + '</h1><div class="card"><p>' + examN(c) + (c.examPerLesson ? " питань-ситуацій, по " + c.examPerLesson + " з кожного уроку" : " випадкових питань з усіх уроків") + ". Для заліку потрібно " + (CFG.PASS_PERCENT || 80) + "%.</p>" + (r != null ? "<p>Твій найкращий результат: <b>" + r + "%</b></p>" : "") + '<button class="btn block" id="ex">Почати іспит</button></div>';
+    shell("Іспит", true, h);
+    document.getElementById("ex").onclick = function () { runQuiz(c, "exam", "Іспит: " + c.title, examSet(c)); };
+  }
+
 
 
   /* ---------- калькулятор формули продажів ---------- */
@@ -989,7 +999,7 @@
   function MENT() { return isCall() ? MENTOR_CALL : MENTOR; }
   function onbItem(x) {
     if (x[0] === "train") { var t = (JB.TRAIN || []).filter(function (s) { return s.id === x[1]; })[0]; if (!t) return null; var r = load("jb_train", {})[t.id]; return { href: "#/train/" + t.id, title: "Тренажер: " + t.title, meta: "діалог · 3–5 хв", ok: r != null && r >= 60 }; }
-    if (x[0] === "exam") { var e = cat(x[1]); if (!e) return null; return { href: "#/c/" + e.id + "/exam", title: "Іспит: " + e.title, meta: (CFG.EXAM_SIZE || 12) + " питань", ok: examPassed(e) }; }
+    if (x[0] === "exam") { var e = cat(x[1]); if (!e) return null; return { href: "#/c/" + e.id + "/exam", title: "Іспит: " + e.title, meta: examN(e) + " питань", ok: examPassed(e) }; }
     var c = cat(x[0]); if (!c) return null; var l = c.lessons.filter(function (y) { return y.id === x[1]; })[0]; if (!l) return null;
     return { href: "#/c/" + c.id + "/l/" + l.id, title: noEmoji(l.title).replace(/^\d+\.\s*/, ""), meta: c.title + " · " + l.minutes + " хв + тест", ok: passed(c.id, l.id) };
   }
@@ -1022,7 +1032,7 @@
 
   /* ---------- тренажер діалогів ---------- */
   function viewTrainList(lead) {
-    var T = (JB.TRAIN || []).filter(function (t) { return !!t.lead === !!lead; }), tr = load("jb_train", {});
+    var T = (JB.TRAIN || []).filter(function (t) { return !!t.lead === !!lead && (!t.store || isStore()); }), tr = load("jb_train", {});
     if (lead) { var hl = '<p class="eyebrow">Школа керівника</p><h1>Тренажер керівника</h1><p class="sub">Управлінські ситуації: команда, конфлікти, цифри, власник. Обираєш дію і одразу бачиш наслідок. 3–5 хвилин на ситуацію.</p><div class="list">';
       T.forEach(function (t) { var r = tr[t.id]; hl += '<a class="row" href="#/train/' + t.id + '"><span class="t"><b>' + esc(t.title) + "</b><span>" + t.steps.length + " кроки</span></span>" + (r != null ? '<span class="badge' + (r >= 80 ? " ok" : "") + '">' + r + "%</span>" : "") + '<span class="chev">' + ic("next", 18) + "</span></a>"; });
       shell("Тренажер керівника", true, hl + '</div><p class="sub" style="margin-top:18px"><a href="#/train">Тренажер діалогів з клієнтом →</a></p>'); return; }

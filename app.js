@@ -298,38 +298,43 @@
     ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
   ];
   var SPACES = [
-    { id: "rules", title: "Правила JustBuy", sub: "Для всіх з першого дня: робочий час, вигляд, п'ятихвилинка, чистота, безпека, санкції", icon: "check",
-      groups: [["Правила роботи", ["pravyla"]]] },
-    { id: "sales", title: "Як продавати", sub: "5 етапів продажу, сервіси і послуги, навички, тренажер діалогів", icon: "chat",
-      groups: [["Крок 1. Стандарти продажу", ["basics"]], ["Крок 2. Сервіси і послуги", ["posluhy"]], ["Крок 3. Навички продажу", ["sales"]]] },
-    { id: "kasa", title: "Каса і замовлення", sub: "Тільки для магазину: каса в 1С, замовлення самовивозу, перевірки", icon: "store",
-      groups: [["Каса: від А до Я", ["kasa"]], ["Замовлення сайту", ["samovyviz"]], ["Перевірка від контролюючих органів", ["perevirky"]]] },
+    { id: "shop", who: "store", title: "Магазин", sub: "Стандарти продажу, продаж і послуги, каса, процеси магазину, сервіс-менеджер, навчання товару", icon: "store",
+      groups: [["Стандарти продажу", ["basics"]], ["Продаж і послуги", ["posluhy", "sales"]], ["Каса", ["kasa"]], ["Процеси магазину", ["samovyviz", "perevirky", "sklad"]], ["Сервіс-менеджер", ["sm"]], ["Навчання товару", [], [], [["#/s/learn", "devices", "Усі товари", "Будова, підбір під клієнта, моделі і допродаж"]]]] },
+    { id: "cc", who: "cc", title: "Кол-центр", sub: "Стандарти роботи на лінії, продаж і послуги, оплата частинами, навчання товару", icon: "chat",
+      groups: [["Стандарти продажу", ["basics"]], ["Продаж і послуги", ["posluhy", "sales"]], ["Навчання товару", [], [], [["#/s/learn", "devices", "Усі товари", "Будова, підбір під клієнта, моделі і допродаж"]]]] },
     { id: "learn", title: "Товари", sub: "Усі категорії техніки: будова, підбір під клієнта, моделі і допродаж", icon: "devices",
       groups: GROUPS.filter(function (g) { return g[0] !== "Основи продажу" && g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
-    { id: "docs", title: "Закони", sub: "Закон про захист прав споживачів: повернення, обмін, гарантія", icon: "scale",
-      groups: [["Закон для продавця", ["zpp"]]] },
+    { id: "rules", title: "Правила і закони", sub: "Для всіх: правила роботи в JustBuy і закон про захист прав споживачів", icon: "check",
+      groups: [["Правила роботи", ["pravyla"]], ["Закон для продавця", ["zpp"]]] },
     { id: "lead", title: "Школа керівника", sub: "Люди, гроші, процеси: для керівників і тих, хто хоче ними стати", icon: "target",
       groups: [["Основа", ["mg-role"]], ["Три зони відповідальності", ["mg-people", "mg-money", "mg-process"]], ["Навички керівника", ["mg-customer", "mg-conflict", "mg-burnout"]]] }
   ];
+  var SPACE_ALIAS = { kasa: "shop", docs: "rules" };
+  function isCC() { return /оператор|кол-центр|колцентр|контакт-центр/i.test(role()); }
+  function spaceVisible(s) { if (!s.who || isLead()) return true; return s.who === "store" ? isStore() : s.who === "cc" ? isCC() : true; }
+  var LAST_SPACE = "";
   var SOON_SPACES = [];
-  function spaceOf(id) { for (var i = 0; i < SPACES.length; i++) { if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
+  function spaceOf(id) { var ls = SPACES.filter(function (x) { return x.id === LAST_SPACE && spaceVisible(x) && x.groups.some(function (g) { return g[1].indexOf(id) >= 0; }); })[0]; if (ls) return ls; for (var i = 0; i < SPACES.length; i++) { if (!spaceVisible(SPACES[i])) continue; if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
   function spaceCats(s) { var r = []; s.groups.forEach(function (g) { g[1].forEach(function (id) { var c = cat(id); if (c && canSee(c)) r.push(c); }); }); return r; }
   function groupsHtml(groups) {
     var h = "";
     groups.forEach(function (g) {
-      var cs = g[1].map(cat).filter(function (c) { return c && canSee(c); }), soon = g[2] || [];
-      if (!cs.length && !soon.length) return;
-      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + soon.map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
+      var cs = g[1].map(cat).filter(function (c) { return c && canSee(c); }), soon = g[2] || [], links = g[3] || [];
+      if (!cs.length && !soon.length && !links.length) return;
+      h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + links.map(function (l) { return '<a class="tile" href="' + l[0] + '"><span class="ic">' + ic(l[1], 24) + "</span><b>" + esc(l[2]) + '</b><span class="meta">' + esc(l[3]) + '</span><div class="bar"><i style="width:0"></i></div><span class="meta go">Відкрити</span></a>'; }).join("") + soon.map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
     });
     return h;
   }
   function viewSpace(id) {
+    if (id === "sales") id = isCC() && !isStore() ? "cc" : "shop";
+    if (SPACE_ALIAS[id]) id = SPACE_ALIAS[id];
     var s = SPACES.filter(function (x) { return x.id === id; })[0]; if (!s) return viewHome();
+    if (id !== "learn") LAST_SPACE = id;
     var h = '<div class="hello"><p class="eyebrow">Розділ</p><h1>' + esc(s.title) + '</h1><p class="sub">' + esc(s.sub) + "</p></div>";
     h += groupsHtml(s.groups);
     if (id === "lead") { var LT = (JB.TRAIN || []).filter(function (t) { return t.lead; }), trd = load("jb_train", {}), ld = LT.filter(function (t) { return trd[t.id] != null; }).length;
       h += '<div class="group"><h2>Практика</h2><div class="grid"><a class="tile" href="#/train/lead"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер керівника</b><span class="meta">' + LT.length + ' управлінських ситуацій</span><div class="bar"><i style="width:' + (LT.length ? Math.round(ld / LT.length * 100) : 0) + '%"></i></div><span class="meta' + (ld ? "" : " go") + '">' + (ld ? "Пройдено " + ld + " з " + LT.length : "Почати") + '</span></a><a class="tile" href="#/c/mg-money/calc"><span class="ic">' + ic("chart", 24) + '</span><b>Калькулятор продажів</b><span class="meta">ТО = Тр × КОП × СрЧ: що дасть +5% до кожного</span><div class="bar"><i style="width:0"></i></div><span class="meta go">Порахувати</span></a></div></div>'; }
-    if (id === "sales") h += '<div class="group"><h2>Крок 4. Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
+    if (id === "shop" || id === "cc") h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
     if (id === "learn") {
       var used = {}; s.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); });
       SPACES.forEach(function (o) { o.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); }); });
@@ -375,7 +380,7 @@
     h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
     if (user.checker) h += '<a class="space st-space" href="#/st"><span class="ic">' + ic("check", 26) + '</span><span class="t"><b>Стандарти</b><span>Чек-листи керівника: перевірка продавців і магазину, прогрес</span><small>' + (STD.lists || []).length + ' чек-листи</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     SPACES.forEach(function (s) {
-      var cs = spaceCats(s); if (!cs.length && s.id !== "docs") return;
+      if (!spaceVisible(s)) return; var cs = spaceCats(s); if (!cs.length) return;
       var st = totals(cs);
       h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (st.pct ? "Пройдено " + st.pct + "% · " : "") + tema(cs.length) + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
     });

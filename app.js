@@ -311,10 +311,11 @@
   ];
   var SPACE_ALIAS = { kasa: "shop", docs: "rules" };
   function isCC() { return /оператор|кол-центр|колцентр|контакт-центр/i.test(role()); }
-  function spaceVisible(s) { if (!s.who || isLead()) return true; return s.who === "store" ? isStore() : s.who === "cc" ? isCC() : true; }
+  function spaceVisible(s) { return true; }
+  function mySpace(s) { return s.who === "store" ? isStore() : s.who === "cc" ? isCC() : false; }
   var LAST_SPACE = "";
   var SOON_SPACES = [];
-  function spaceOf(id) { var ls = SPACES.filter(function (x) { return x.id === LAST_SPACE && spaceVisible(x) && x.groups.some(function (g) { return g[1].indexOf(id) >= 0; }); })[0]; if (ls) return ls; for (var i = 0; i < SPACES.length; i++) { if (!spaceVisible(SPACES[i])) continue; if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
+  function spaceOf(id) { var ls = SPACES.filter(function (x) { return x.id === LAST_SPACE && spaceVisible(x) && x.groups.some(function (g) { return g[1].indexOf(id) >= 0; }); })[0]; if (ls) return ls; var own = SPACES.filter(function (x) { return mySpace(x) && x.groups.some(function (g) { return g[1].indexOf(id) >= 0; }); })[0]; if (own) return own; for (var i = 0; i < SPACES.length; i++) { if (!spaceVisible(SPACES[i])) continue; if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
   function spaceCats(s) { var r = []; s.groups.forEach(function (g) { g[1].forEach(function (id) { var c = cat(id); if (c && canSee(c)) r.push(c); }); }); return r; }
   function groupsHtml(groups) {
     var h = "";
@@ -379,10 +380,10 @@
     if (!pathDone) h += pathHtml;
     h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
     if (user.checker) h += '<a class="space st-space" href="#/st"><span class="ic">' + ic("check", 26) + '</span><span class="t"><b>Стандарти</b><span>Чек-листи керівника: перевірка продавців і магазину, прогрес</span><small>' + (STD.lists || []).length + ' чек-листи</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
-    SPACES.forEach(function (s) {
+    SPACES.slice().sort(function (x, y) { return (mySpace(y) ? 1 : 0) - (mySpace(x) ? 1 : 0); }).forEach(function (s) {
       if (!spaceVisible(s)) return; var cs = spaceCats(s); if (!cs.length) return;
       var st = totals(cs);
-      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (st.pct ? "Пройдено " + st.pct + "% · " : "") + tema(cs.length) + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
+      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (mySpace(s) ? "Твій відділ · " : "") + (st.pct ? "Пройдено " + st.pct + "% · " : "") + tema(cs.length) + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
     });
     SOON_SPACES.forEach(function (s) { h += '<div class="space soon"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + "</span><small>Скоро</small></span></div>"; });
     h += "</div></div>";

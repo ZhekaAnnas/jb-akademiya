@@ -114,7 +114,8 @@
   function coin(n) { return '<span class="coin">' + '<i>JB</i>' + n + "</span>"; }
   function shopCard(s) {
     var bal = coins(s), nx = (JB.SHOP || []).filter(function (x) { return x.p > bal; })[0];
-    return '<a class="shopc" href="#/shop"><span class="ic">' + ic("award", 22) + '</span><span class="t"><small>Магазин нагород</small><b>' + bal + ' JB-коїнів</b><span>' + (nx ? "До «" + esc(nx.t) + "» ще " + (nx.p - bal) : "Можеш обміняти будь-яку нагороду") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
+    var can = (JB.SHOP || []).filter(function (x) { return x.p <= bal; }).length;
+    return '<a class="shopc" href="#/shop"><span class="ic">' + ic("award", 22) + '</span><span class="t"><small>Твої JB-коїни · магазин нагород</small><b>' + bal + ' коїнів' + (can ? " · можна обміняти вже зараз" : "") + '</b><span class="hint">Коїни можна обміняти на реальні плюшки: каву, мерч, обід, ранній вихід або додатковий вихідний.</span><span>' + (nx ? "До «" + esc(nx.t) + "» ще " + (nx.p - bal) + " коїнів" : "Можеш обміняти будь-яку нагороду") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
   }
   function viewShop() {
     var s = gstate(), bal = coins(s), items = JB.SHOP || [], sp = load("jb_spent", []);

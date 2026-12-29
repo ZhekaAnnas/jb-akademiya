@@ -108,9 +108,43 @@
   ];
   function flame(sz) { return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.2-.6 5-2 6.6C8.6 10.2 7 12 7 14.5A5 5 0 0 0 12 20a5 5 0 0 0 5-5.3c0-2.2-1.2-3.6-2-4.7-.3 1.3-1 2.2-2 2.6.6-3.3-.2-6.6-1-10.6z"/></svg>'; }
   function ring(pct, sz, txt) { var r = sz / 2 - 5, C = 2 * Math.PI * r; return '<svg class="ring" width="' + sz + '" height="' + sz + '" viewBox="0 0 ' + sz + " " + sz + '"><circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="6"/><circle cx="' + sz / 2 + '" cy="' + sz / 2 + '" r="' + r + '" fill="none" stroke="var(--red)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + " " + C.toFixed(1) + '" transform="rotate(-90 ' + sz / 2 + " " + sz / 2 + ')"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="' + Math.round(sz / 3.4) + '" font-weight="800">' + txt + "</text></svg>"; }
+  function coinsEarned(s) { return s.les * 10 + s.ex * 50 + s.trTop * 15 + s.chw * 30; }
+  function coinsSpent() { return load("jb_spent", []).reduce(function (t, x) { return t + (x.p || 0); }, 0); }
+  function coins(s) { return Math.max(0, coinsEarned(s || gstate()) - coinsSpent()); }
+  function coin(n) { return '<span class="coin">' + '<i>JB</i>' + n + "</span>"; }
+  function shopCard(s) {
+    var bal = coins(s), nx = (JB.SHOP || []).filter(function (x) { return x.p > bal; })[0];
+    return '<a class="shopc" href="#/shop"><span class="ic">' + ic("award", 22) + '</span><span class="t"><small>Магазин нагород</small><b>' + bal + ' JB-коїнів</b><span>' + (nx ? "До «" + esc(nx.t) + "» ще " + (nx.p - bal) : "Можеш обміняти будь-яку нагороду") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
+  }
+  function viewShop() {
+    var s = gstate(), bal = coins(s), items = JB.SHOP || [], sp = load("jb_spent", []);
+    var h = '<div class="hello"><p class="eyebrow">Магазин нагород</p><h1>Твої JB-коїни: ' + bal + '</h1><p class="sub">Коїни заробляєш навчанням і витрачаєш на реальні нагороди. Рівень і бали від цього не зменшуються.</p></div>';
+    h += '<div class="earn"><div><b>+10</b><span>урок на 80%+</span></div><div><b>+50</b><span>іспит розділу</span></div><div><b>+30</b><span>виклик тижня</span></div><div><b>+15</b><span>розмова в тренажері на 80%+</span></div></div>';
+    h += '<h2>Нагороди</h2><div class="shop">';
+    items.forEach(function (it) {
+      var can = bal >= it.p, pct = Math.min(100, Math.round(bal / it.p * 100));
+      h += '<div class="prize' + (can ? " can" : "") + '"><span class="ic">' + ic(it.ic, 24) + '</span><b>' + esc(it.t) + '</b><span class="d">' + esc(it.d) + '</span><div class="bar"><i style="width:' + pct + '%"></i></div><div class="pr">' + coin(it.p) + (can ? '<button class="btn" data-buy="' + it.id + '">Обміняти</button>' : '<span class="left">ще ' + (it.p - bal) + "</span>") + "</div></div>";
+    });
+    h += "</div>";
+    if (sp.length) h += '<h2>Мої заявки</h2><div class="list">' + sp.slice().reverse().map(function (x) { return '<div class="row"><span class="t"><b>' + esc(x.t) + "</b><span>" + esc(x.d) + " · код " + esc(x.code) + " · " + x.p + ' коїнів · покажи керівнику</span></span></div>'; }).join("") + "</div>";
+    h += '<p class="sub" style="font-size:13px">Нагорода видається після підтвердження керівником. Призи і ціни затверджує операційний директор.</p>';
+    shell("Магазин нагород", true, h);
+    [].forEach.call(document.querySelectorAll("[data-buy]"), function (b) {
+      b.onclick = function () {
+        var it = items.filter(function (x) { return x.id === b.getAttribute("data-buy"); })[0]; if (!it || coins() < it.p) return;
+        if (!confirm("Обміняти " + it.p + " JB-коїнів на «" + it.t + "»?")) return;
+        var code = (user.id + "-" + Date.now().toString(36)).toUpperCase().slice(-8), d = new Date().toLocaleDateString("uk-UA");
+        var L = load("jb_spent", []); L.push({ id: it.id, t: it.t, p: it.p, d: d, code: code }); save("jb_spent", L);
+        var txt = "Заявка на нагороду Академії JustBuy\n" + fullName(user) + (user.role ? " (" + user.role + ")" : "") + "\nНагорода: " + it.t + "\nЦіна: " + it.p + " JB-коїнів\nКод: " + code + "\nДата: " + d;
+        if (CFG.API_URL) api({ action: "result", id: user.id, pin: user.pin, cat: "shop", catTitle: "Магазин нагород", test: it.id, testTitle: it.t + " · " + code, score: it.p, max: it.p, pct: 0, wrong: "" });
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Заявку скопійовано, надішли керівнику"); }).catch(function () { toast("Заявку створено, покажи код керівнику"); });
+        viewShop();
+      };
+    });
+  }
   function levelCard(s) {
     var L = lvl(s.xp), got = BADGES.filter(function (b) { return b.ok(s); }).length;
-    return '<a class="lvl" href="#/me"><span class="lvl-r">' + ring(L.pct, 74, L.i + 1) + '</span><span class="t"><small>Рівень ' + (L.i + 1) + " · " + s.xp + ' балів</small><b>' + esc(L.name) + "</b><span>" + (L.next ? "До «" + esc(L.next) + "» ще " + L.need + " балів" : "Найвищий рівень. Ти приклад для команди") + '</span></span><span class="lvl-s"><span class="fl' + (s.st ? " on" : "") + '">' + flame(20) + "<b>" + s.st + '</b></span><span class="bd">' + got + "/" + BADGES.length + "</span></span></a>";
+    return '<a class="lvl" href="#/me"><span class="lvl-r">' + ring(L.pct, 74, L.i + 1) + '</span><span class="t"><small>Рівень ' + (L.i + 1) + " · " + s.xp + ' балів · ' + coins(s) + ' JB-коїнів</small><b>' + esc(L.name) + "</b><span>" + (L.next ? "До «" + esc(L.next) + "» ще " + L.need + " балів" : "Найвищий рівень. Ти приклад для команди") + '</span></span><span class="lvl-s"><span class="fl' + (s.st ? " on" : "") + '">' + flame(20) + "<b>" + s.st + '</b></span><span class="bd">' + got + "/" + BADGES.length + "</span></span></a>";
   }
   function badgesHtml(s) {
     return '<div class="bdg">' + BADGES.map(function (b) { var ok = b.ok(s); return '<div class="bg' + (ok ? " ok" : "") + '"><span class="bi">' + (b.ic === "flame" ? flame(24) : ic(b.ic, 24)) + "</span><b>" + esc(b.t) + "</b><span>" + esc(b.d) + "</span></div>"; }).join("") + "</div>";
@@ -396,7 +430,7 @@
     else if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(noEmoji(ll.title)) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
     var due = dueKeys().length, dd = load("jb_daily", "") === String(dayN());
     h += '<a class="daily" href="#/review"><span class="ic">' + ic("target", 22) + '</span><span class="t"><b>' + (due ? "Повторення: " + due + " " + (due === 1 ? "питання" : due < 5 ? "питання" : "питань") : dd ? "Питання дня пройдено" : "3 питання дня") + "</b><span>" + (due ? "Питання, де ти помилявся. Повтори, щоб не забути" : dd ? "Завтра будуть нові. Можна пройти ще раз" : "1 хвилина, щоб тримати знання свіжими") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
-    h += mustCard() + chalCard();
+    h += mustCard() + chalCard() + shopCard(gstate());
     h += levelCard(gstate());
     if (isLead()) h += '<a class="space lead" href="#/team"><span class="ic">' + ic("chart", 26) + '</span><span class="t"><b>Команда</b><span>Хто як навчається, найважчі питання, KPI і що оновити в контенті</span><small>Для керівника</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     var path = ["pravyla", "basics", "posluhy", "sales"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
@@ -1281,7 +1315,7 @@
     var pass = PASS(), T = totals(VCATS());
     var h = '<div class="me-head"><div class="avatar">' + esc(initials(user)) + "</div><div><h1>" + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub" style="margin:4px 0 0">' + esc(user.role) + "</p>" : "") + "</div></div>";
     h += '<div class="stats"><div><b>' + T.pct + "%</b>" + T.done + " з " + T.total + ' уроків</div><div><b>' + VCATS().filter(examPassed).length + "</b>іспитів з " + VCATS().length + '</div><div><b>' + streak() + "</b>днів поспіль</div></div>";
-    var GS = gstate(); h += levelCard(GS) + chalCard() + '<h2>Досягнення</h2>' + badgesHtml(GS) + '<p class="sub" style="font-size:13px">Бали: урок +10, іспит +40, сценарій тренажера +15, питання дня +5, виклик тижня +30, кожен день навчання +5.</p>';
+    var GS = gstate(); h += levelCard(GS) + shopCard(GS) + chalCard() + '<h2>Досягнення</h2>' + badgesHtml(GS) + '<p class="sub" style="font-size:13px">Бали: урок +10, іспит +40, сценарій тренажера +15, питання дня +5, виклик тижня +30, кожен день навчання +5.</p>';
     var certs = VCATS().filter(examPassed); if (certs.length) h += '<h2>Мої сертифікати</h2><div class="list">' + certs.map(function (c) { return '<a class="row" href="#/cert/' + c.id + '"><span class="ic">' + ic("award", 20) + '</span><span class="t"><b>' + esc(c.title) + '</b><span>Іспит ' + results[bestKey(c.id, "exam")] + '%</span></span><span class="chev">' + ic("next", 18) + '</span></a>'; }).join("") + '</div>';
     if (isLead() || user.admin) h += '<div class="list"><a class="row" href="#/health"><span class="ic">' + ic("chart", 20) + '</span><span class="t"><b>Стан контенту</b><span>Скільки уроків і питань, що треба уточнити, чернетки</span></span><span class="chev">' + ic("next", 18) + '</span></a></div>';
     h += '<div class="list"><a class="row" href="#/onboard"><span class="t"><b>План новачка</b><span>Виконано ' + onbPct() + '%</span></span><span class="chev">' + ic("next", 18) + '</span></a><a class="row" href="#/train"><span class="t"><b>Тренажер діалогів</b><span>' + Object.keys(load("jb_train", {})).length + " з " + (JB.TRAIN || []).length + ' ситуацій</span></span><span class="chev">' + ic("next", 18) + "</span></a>" + (isLead() ? '<a class="row" href="#/team"><span class="t"><b>Команда</b><span>Прогрес співробітників, найважчі питання, KPI</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : "") + "</div>";
@@ -1725,6 +1759,7 @@
     if (p[0] === "team") return viewTeam();
     if (p[0] === "cert") return viewCert(p[1]);
     if (p[0] === "must") return viewMust();
+    if (p[0] === "shop") return viewShop();
     if (p[0] === "health") return isLead() || user.admin ? viewHealth() : viewHome();
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c || !canSee(c)) return viewHome();

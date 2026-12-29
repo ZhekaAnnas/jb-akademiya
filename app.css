@@ -523,3 +523,24 @@ details.onb summary .ic.ok{color:var(--ok)}
 .sc.g{color:#1a8a3a}.sc.y{color:#b7791f}.sc.r{color:var(--red)}
 @media(max-width:600px){.tmd{padding-left:0}.tmh,.tmr{grid-template-columns:1fr 44px 46px 58px}}
 .tmw{background:#FFF1F1;border-left:4px solid var(--red);border-radius:10px;padding:10px 12px;margin:8px 0 6px;font-size:13px;line-height:1.45}
+
+/* Виклик тижня */
+.chal{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--line);border-radius:18px;margin:12px 0;background:linear-gradient(135deg,#fff 0%,#fff6f6 100%)}
+.chal .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#fdecec;color:var(--red,#d7262b);flex:none}
+.chal .t{flex:1;min-width:0}.chal small{display:block;font-size:12px;color:var(--mute,#777);text-transform:uppercase;letter-spacing:.04em}
+.chal b{display:block;font-size:16px;margin:2px 0 8px}.chal .bar{height:6px;background:#f1f1f1;border-radius:6px;overflow:hidden}.chal .bar i{display:block;height:100%;background:var(--red,#d7262b);border-radius:6px}
+.chal .n{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.chal.done{background:linear-gradient(135deg,#fff 0%,#f0faf2 100%)}.chal.done .ic{background:#e3f5e7;color:#1f8a3b}.chal.done .bar i{background:#1f8a3b}
+/* Сертифікат */
+.cert{display:flex;justify-content:center;margin:8px 0 20px}
+.cert-in{position:relative;width:100%;max-width:720px;aspect-ratio:1.414/1;border-radius:20px;padding:44px 48px;background:#fff;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.08);text-align:center;overflow:hidden}
+.cert-in:before{content:"";position:absolute;inset:12px;border:2px solid #d7262b;border-radius:14px;opacity:.25;pointer-events:none}
+.cert-logo{font-weight:900;font-style:italic;letter-spacing:.02em;color:#d7262b}.cert-logo span{background:#d7262b;color:#fff;padding:0 6px;border-radius:6px;margin-left:2px}
+.cert-k{font-size:13px;letter-spacing:.3em;text-transform:uppercase;margin:22px 0 4px;color:#999}.cert-s{color:#777;margin:6px 0}
+.cert h1{font-size:clamp(26px,5vw,40px);margin:4px 0}.cert h2{font-size:clamp(18px,3.4vw,24px);margin:4px 0 20px}
+.cert-row{display:flex;justify-content:center;gap:32px;flex-wrap:wrap}.cert-row span{display:flex;flex-direction:column}.cert-row b{font-size:18px}.cert-row small{color:#999;font-size:12px}
+.cert-seal{position:absolute;right:28px;bottom:24px;color:#d7262b;opacity:.85}
+@media print{header,nav,.tabbar,.noprint,.footer,footer{display:none!important}.cert-in{box-shadow:none;max-width:none}body{background:#fff}}
+/* Стан контенту */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 20px}.kpis div{border:1px solid var(--line);border-radius:14px;padding:14px}.kpis b{display:block;font-size:24px}.kpis span{color:#777;font-size:13px}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}.cert-in{padding:28px 20px;aspect-ratio:auto}}

@@ -53,14 +53,36 @@
 
 
   /* ---------- рівні, бали, досягнення ---------- */
+  function logAct(k) { var L = load("jb_log", []); L.push([dayN(), k]); if (L.length > 600) L = L.slice(-600); save("jb_log", L); }
+  function weekN() { return Math.floor((dayN() + 3) / 7); }
+  var CHALLENGES = [
+    { k: "l", n: 5, t: "Пройди 5 уроків на 80%+", ic: "play" },
+    { k: "r", n: 4, t: "Питання дня 4 дні цього тижня", ic: "target" },
+    { k: "t", n: 3, t: "3 розмови в тренажері діалогів", ic: "chat" },
+    { k: "e", n: 1, t: "Склади один іспит розділу", ic: "award" },
+    { k: "l", n: 8, t: "Пройди 8 уроків на 80%+", ic: "play" },
+    { k: "t", n: 5, t: "5 розмов у тренажері діалогів", ic: "chat" }
+  ];
+  function chal() {
+    var w = weekN(), c = CHALLENGES[w % CHALLENGES.length], start = w * 7 - 3, seen = {};
+    var got = load("jb_log", []).filter(function (x) { if (x[0] < start || x[1] !== c.k) return false; if (c.k === "r") { if (seen[x[0]]) return false; seen[x[0]] = 1; } return true; }).length;
+    var done = got >= c.n, won = load("jb_chal", []);
+    if (done && won.indexOf(w) < 0) { won.push(w); save("jb_chal", won); }
+    return { c: c, got: Math.min(got, c.n), done: done, won: won.length, left: 7 - ((dayN() + 3) % 7) };
+  }
+  function chalCard() {
+    var x = chal(), pct = Math.round(x.got / x.c.n * 100);
+    return '<div class="chal' + (x.done ? " done" : "") + '"><span class="ic">' + ic(x.done ? "trophy" : x.c.ic, 22) + '</span><span class="t"><small>Виклик тижня' + (x.done ? " · виконано, +30 балів" : " · ще " + x.left + " " + (x.left === 1 ? "день" : x.left < 5 ? "дні" : "днів")) + "</small><b>" + esc(x.c.t) + '</b><div class="bar"><i style="width:' + pct + '%"></i></div></span><span class="n">' + x.got + "/" + x.c.n + "</span></div>";
+  }
   var LEVELS = [[0, "Новачок"], [100, "Стажер"], [300, "Консультант"], [700, "Експерт"], [1300, "Профі"], [2200, "Майстер JustBuy"]];
   function gstate() {
     var cs = VCATS(), les = 0, ex = 0, exIds = {};
     cs.forEach(function (c) { c.lessons.forEach(function (l) { if (passed(c.id, l.id)) les++; }); if (examPassed(c)) { ex++; exIds[c.id] = 1; } });
     var tr = load("jb_train", {}), trn = 0, trTop = 0; (JB.TRAIN || []).forEach(function (t) { if (tr[t.id] != null) { trn++; if (tr[t.id] >= 80) trTop++; } });
     var days = load("jb_days", []).length, st = streak(), rv = load("jb_revn", 0);
-    var xp = les * 10 + ex * 40 + trn * 15 + days * 5 + rv * 5;
-    return { les: les, ex: ex, exIds: exIds, trn: trn, trTop: trTop, days: days, st: st, rv: rv, xp: xp };
+    var chw = load("jb_chal", []).length;
+    var xp = les * 10 + ex * 40 + trn * 15 + days * 5 + rv * 5 + chw * 30;
+    return { les: les, ex: ex, exIds: exIds, trn: trn, trTop: trTop, days: days, st: st, rv: rv, xp: xp, chw: chw };
   }
   function lvl(xp) {
     var i = 0; while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1][0]) i++;
@@ -77,6 +99,11 @@
     { id: "l25", t: "Чверть сотні", d: "25 уроків пройдено", ic: "check", ok: function (s) { return s.les >= 25; } },
     { id: "ex5", t: "Товарний експерт", d: "5 іспитів складено", ic: "devices", ok: function (s) { return s.ex >= 5; } },
     { id: "l100", t: "Сотня", d: "100 уроків пройдено", ic: "chart", ok: function (s) { return s.les >= 100; } },
+    { id: "rules", t: "Свій у команді", d: "Скласти іспит «Правила роботи в JustBuy»", ic: "list", ok: function (s) { return !!s.exIds.pravyla; } },
+    { id: "svc", t: "Захисник техніки", d: "Скласти іспит «Сервіси і послуги»", ic: "shield", ok: function (s) { return !!s.exIds.posluhy; } },
+    { id: "kasa", t: "Каса без помилок", d: "Скласти іспит «Каса: від А до Я»", ic: "cash", ok: function (s) { return !!s.exIds.kasa; } },
+    { id: "ch1", t: "Перший виклик", d: "Виконати виклик тижня", ic: "trophy", ok: function (s) { return s.chw >= 1; } },
+    { id: "ch4", t: "Місяць викликів", d: "Виконати 4 виклики тижня", ic: "trophy", ok: function (s) { return s.chw >= 4; } },
     { id: "master", t: "Майстер JustBuy", d: "Найвищий рівень Академії", ic: "target", ok: function (s) { return lvl(s.xp).i === LEVELS.length - 1; } }
   ];
   function flame(sz) { return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.2-.6 5-2 6.6C8.6 10.2 7 12 7 14.5A5 5 0 0 0 12 20a5 5 0 0 0 5-5.3c0-2.2-1.2-3.6-2-4.7-.3 1.3-1 2.2-2 2.6.6-3.3-.2-6.6-1-10.6z"/></svg>'; }
@@ -369,6 +396,7 @@
     else if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(noEmoji(ll.title)) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
     var due = dueKeys().length, dd = load("jb_daily", "") === String(dayN());
     h += '<a class="daily" href="#/review"><span class="ic">' + ic("target", 22) + '</span><span class="t"><b>' + (due ? "Повторення: " + due + " " + (due === 1 ? "питання" : due < 5 ? "питання" : "питань") : dd ? "Питання дня пройдено" : "3 питання дня") + "</b><span>" + (due ? "Питання, де ти помилявся. Повтори, щоб не забути" : dd ? "Завтра будуть нові. Можна пройти ще раз" : "1 хвилина, щоб тримати знання свіжими") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
+    h += chalCard();
     h += levelCard(gstate());
     if (isLead()) h += '<a class="space lead" href="#/team"><span class="ic">' + ic("chart", 26) + '</span><span class="t"><b>Команда</b><span>Хто як навчається, найважчі питання, KPI і що оновити в контенті</span><small>Для керівника</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     var path = ["pravyla", "basics", "posluhy", "sales"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
@@ -423,7 +451,7 @@
       h += '<button class="row" onclick="location.hash=\'#/c/' + c.id + "/l/" + l.id + '\'"><span class="t"><b>' + esc(noEmoji(l.title)) + "</b><span>" + l.minutes + " хв · тест " + l.quiz.length + " питань</span></span>" + b + '<span class="chev">' + ic("next", 18) + "</span></button>";
     });
     h += "</div>";
-    h += '<a class="btn dark" href="#/c/' + c.id + '/exam">Скласти іспит розділу</a><p class="sub" style="font-size:13px;margin-top:24px">Оновлено ' + esc(c.updated) + "</p>";
+    h += '<a class="btn dark" href="#/c/' + c.id + '/exam">' + (examPassed(c) ? "Перескласти іспит" : "Скласти іспит розділу") + "</a>" + (examPassed(c) ? ' <a class="btn ghost" href="#/cert/' + c.id + '">' + ic("award", 18) + " Мій сертифікат</a>" : "") + '<p class="sub" style="font-size:13px;margin-top:24px">Оновлено ' + esc(c.updated) + "</p>";
     shell(c.title, true, h);
   }
 
@@ -580,7 +608,7 @@
       markActive();
       var pct = Math.round(right / qs.length * 100);
       if (review) {
-        if (load("jb_daily", "") !== String(dayN())) save("jb_revn", load("jb_revn", 0) + 1);
+        if (load("jb_daily", "") !== String(dayN())) { save("jb_revn", load("jb_revn", 0) + 1); logAct("r"); }
         save("jb_daily", String(dayN()));
         var hr = "<h1>" + esc(title) + '</h1><div class="card" style="text-align:center"><div class="score">' + right + " / " + qs.length + "</div><p>" + (wrong.length ? "Питання з помилками повернуться завтра. Так знання закріплюються." : "Усе правильно. Наступне повторення через кілька днів.") + "</p></div>";
         if (wrong.length) hr += '<h2>Перечитай</h2><div class="list">' + wrong.map(function (q) { var x = qmap()[q.k]; return x ? '<a class="row" href="#/c/' + x.c.id + "/l/" + x.l.id + '"><span class="t"><b>' + esc(noEmoji(x.l.title)) + "</b><span>" + esc(x.c.title) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : ""; }).join("") + "</div>";
@@ -589,11 +617,14 @@
       }
       var pass = pct >= (CFG.PASS_PERCENT || 80);
       var k = bestKey(c.id, testId);
+      var wasPass = results[k] != null && results[k] >= (CFG.PASS_PERCENT || 80);
       if (results[k] == null || pct > results[k]) { results[k] = pct; save(LS_RES, results); }
+      if (pct >= (CFG.PASS_PERCENT || 80) && !wasPass) logAct(testId === "exam" ? "e" : "l");
       var h = tabs(c, testId === "exam" ? "exam" : "learn") + "<h1>" + esc(title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + '%</div><p>' + right + " з " + qs.length + " правильно</p><p><b>" + (pass ? "Тему зараховано" : "Ще раз: для заліку потрібно " + (CFG.PASS_PERCENT || 80) + "%") + '</b></p><p class="sub" id="sv">' + (CFG.API_URL ? "Зберігаю результат…" : "Демо-режим: результат збережено на цьому пристрої") + "</p></div>";
       var li = -1; c.lessons.forEach(function (l, n) { if (l.id === testId) li = n; });
       var nxt = li >= 0 ? c.lessons[li + 1] : null;
       h += '<div class="btns">' + (pass && nxt ? '<a class="btn" href="#/c/' + c.id + "/l/" + nxt.id + '">Далі: ' + esc(nxt.title) + "</a>" : "") + (pass && li >= 0 && !nxt ? '<a class="btn" href="#/c/' + c.id + '/exam">Скласти іспит розділу</a>' : "") + '<button class="btn' + (pass ? " ghost" : "") + '" id="rt">Пройти ще раз</button><a class="btn ghost" href="#/c/' + c.id + '">До уроків</a></div>';
+      if (pass && testId === "exam") h = h.replace('<div class="btns">', '<div class="btns"><a class="btn" href="#/cert/' + c.id + '">' + ic("award", 18) + ' Отримати сертифікат</a>');
       shell(title, true, h); if (pass) celebrate(g0);
       document.getElementById("rt").onclick = function () { runQuiz(c, testId, title, questions); };
       if (CFG.API_URL) {
@@ -1087,6 +1118,7 @@
       markActive();
       var pct = Math.round(pts / (t.steps.length * 2) * 100), tr = load("jb_train", {});
       if (tr[t.id] == null || pct > tr[t.id]) { tr[t.id] = pct; save("jb_train", tr); }
+      logAct("t");
       var T = (JB.TRAIN || []).filter(function (x) { return !!x.lead === !!t.lead; }), nx = T[T.indexOf(t) + 1];
       var h = "<h1>" + esc(t.title) + '</h1><div class="card" style="text-align:center"><div class="score">' + pct + "%</div><p>" + (pct >= 80 ? "Сильна розмова. Так і працюй з клієнтом." : pct >= 60 ? "Непогано. Пройди ще раз і обирай найсильніші відповіді." : "Пройди ще раз: подивись, що спрацювало б краще.") + "</p></div>";
       if (t.rule) h += '<div class="note tip">' + esc(t.rule) + "</div>";
@@ -1246,7 +1278,9 @@
     var pass = PASS(), T = totals(VCATS());
     var h = '<div class="me-head"><div class="avatar">' + esc(initials(user)) + "</div><div><h1>" + esc(fullName(user)) + "</h1>" + (user.role ? '<p class="sub" style="margin:4px 0 0">' + esc(user.role) + "</p>" : "") + "</div></div>";
     h += '<div class="stats"><div><b>' + T.pct + "%</b>" + T.done + " з " + T.total + ' уроків</div><div><b>' + VCATS().filter(examPassed).length + "</b>іспитів з " + VCATS().length + '</div><div><b>' + streak() + "</b>днів поспіль</div></div>";
-    var GS = gstate(); h += levelCard(GS) + '<h2>Досягнення</h2>' + badgesHtml(GS) + '<p class="sub" style="font-size:13px">Бали: урок +10, іспит +40, сценарій тренажера +15, питання дня +5, кожен день навчання +5.</p>';
+    var GS = gstate(); h += levelCard(GS) + chalCard() + '<h2>Досягнення</h2>' + badgesHtml(GS) + '<p class="sub" style="font-size:13px">Бали: урок +10, іспит +40, сценарій тренажера +15, питання дня +5, виклик тижня +30, кожен день навчання +5.</p>';
+    var certs = VCATS().filter(examPassed); if (certs.length) h += '<h2>Мої сертифікати</h2><div class="list">' + certs.map(function (c) { return '<a class="row" href="#/cert/' + c.id + '"><span class="ic">' + ic("award", 20) + '</span><span class="t"><b>' + esc(c.title) + '</b><span>Іспит ' + results[bestKey(c.id, "exam")] + '%</span></span><span class="chev">' + ic("next", 18) + '</span></a>'; }).join("") + '</div>';
+    if (isLead() || user.admin) h += '<div class="list"><a class="row" href="#/health"><span class="ic">' + ic("chart", 20) + '</span><span class="t"><b>Стан контенту</b><span>Скільки уроків і питань, що треба уточнити, чернетки</span></span><span class="chev">' + ic("next", 18) + '</span></a></div>';
     h += '<div class="list"><a class="row" href="#/onboard"><span class="t"><b>План новачка</b><span>Виконано ' + onbPct() + '%</span></span><span class="chev">' + ic("next", 18) + '</span></a><a class="row" href="#/train"><span class="t"><b>Тренажер діалогів</b><span>' + Object.keys(load("jb_train", {})).length + " з " + (JB.TRAIN || []).length + ' ситуацій</span></span><span class="chev">' + ic("next", 18) + "</span></a>" + (isLead() ? '<a class="row" href="#/team"><span class="t"><b>Команда</b><span>Прогрес співробітників, найважчі питання, KPI</span></span><span class="chev">' + ic("next", 18) + "</span></a>" : "") + "</div>";
     h += '<h2>Прогрес за розділами</h2><div style="border-top:1px solid var(--line)">';
     VCATS().forEach(function (c) {
@@ -1619,6 +1653,27 @@
   }
 
   /* ---------- router ---------- */
+  function viewCert(id) {
+    var c = cat(id); if (!c || !examPassed(c)) return viewHome();
+    var r = results[bestKey(c.id, "exam")], d = load("jb_certd", {}); if (!d[id]) { d[id] = new Date().toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }); save("jb_certd", d); }
+    var h = '<div class="cert"><div class="cert-in"><div class="cert-logo">JUST<span>BUY</span> · Академія</div><p class="cert-k">Сертифікат</p><p class="cert-s">засвідчує, що</p><h1>' + esc(fullName(user)) + '</h1><p class="cert-s">успішно склав(-ла) іспит</p><h2>«' + esc(c.title) + '»</h2><div class="cert-row"><span><b>' + r + '%</b><small>результат</small></span><span><b>' + c.lessons.length + '</b><small>уроків</small></span><span><b>' + esc(d[id]) + '</b><small>дата</small></span></div><div class="cert-seal">' + ic("award", 44) + "</div></div></div>";
+    h += '<div class="btns noprint"><button class="btn" onclick="window.print()">Зберегти PDF або надрукувати</button><a class="btn ghost" href="#/c/' + c.id + '">До розділу</a></div>';
+    shell("Сертифікат", true, h);
+  }
+  function viewHealth() {
+    var cs = CATS.filter(function (c) { return c && c.lessons; }), rows = [], tot = 0, todo = [];
+    cs.forEach(function (c) {
+      var q = 0, n = 0; c.lessons.forEach(function (l) { q += (l.quiz || []).length; var t = JSON.stringify(l), m = t.match(/\[уточнити[^\]]*\]/g) || []; n += m.length; m.forEach(function (x) { todo.push([c, l, x]); }); });
+      tot += n; rows.push([c, q, n]);
+    });
+    var h = '<div class="hello"><p class="eyebrow">Для керівника</p><h1>Стан контенту</h1><p class="sub">Що вже є в Академії і що треба уточнити, щоб матеріали були точними.</p></div>';
+    var L = 0, Q = 0; rows.forEach(function (r) { L += r[0].lessons.length; Q += r[1]; });
+    h += '<div class="kpis"><div><b>' + rows.length + '</b><span>розділів</span></div><div><b>' + L + '</b><span>уроків</span></div><div><b>' + Q + '</b><span>питань</span></div><div><b>' + tot + '</b><span>«уточнити»</span></div></div>';
+    h += '<h2>Треба уточнити (' + todo.length + ')</h2><div class="list">' + todo.map(function (x) { return '<a class="row" href="#/c/' + x[0].id + "/l/" + x[1].id + '"><span class="t"><b>' + esc(x[2].replace(/^\[уточнити:?\s*|\]$/g, "") || "уточнити") + "</b><span>" + esc(x[0].title) + " · " + esc(noEmoji(x[1].title)) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>"; }).join("") + "</div>";
+    h += '<h2>Чернетки</h2><div class="list">' + rows.filter(function (r) { return r[0].draft; }).map(function (r) { return '<a class="row" href="#/c/' + r[0].id + '"><span class="t"><b>' + esc(r[0].title) + "</b><span>" + r[0].lessons.length + " уроків · потрібні реальні процеси</span></span></a>"; }).join("") + "</div>";
+    h += '<h2>Усі розділи</h2><div class="list">' + rows.map(function (r) { return '<a class="row" href="#/c/' + r[0].id + '"><span class="t"><b>' + esc(r[0].title) + "</b><span>" + r[0].lessons.length + " уроків · " + r[1] + " питань · оновлено " + esc(r[0].updated || "—") + (r[2] ? " · уточнити: " + r[2] : "") + "</span></span></a>"; }).join("") + "</div>";
+    shell("Стан контенту", true, h);
+  }
   function route() {
     if (!user) return viewLogin();
     var p = (location.hash || "#/").slice(2).split("/");
@@ -1639,6 +1694,8 @@
     if (p[0] === "onboard") return viewOnboard();
     if (p[0] === "train") return p[1] === "lead" ? viewTrainList(true) : p[1] ? viewTrain(p[1]) : viewTrainList();
     if (p[0] === "team") return viewTeam();
+    if (p[0] === "cert") return viewCert(p[1]);
+    if (p[0] === "health") return isLead() || user.admin ? viewHealth() : viewHome();
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c || !canSee(c)) return viewHome();
       switch (p[2]) {

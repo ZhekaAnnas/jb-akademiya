@@ -45,9 +45,14 @@
     box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9M7.5 5.2l9 4.6"/>',
     folder: '<path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5h5l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>',
     doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/>',
+    cash: '<rect x="3" y="7" width="18" height="12" rx="1.5"/><path d="M7 7V4h10v3M7 12h4M7 15h2M15 12.5h2.5M15 15.5h2.5"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7M10 17h4"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>',
+    award: '<circle cx="12" cy="9" r="5.5"/><path d="m8.6 13.4-1.6 7.1 5-2.6 5 2.6-1.6-7.1M10 9l1.4 1.4L14.2 7.6"/>',
     logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'
   };
-  var CAT = { basics: "store", sales: "chat", stations: "battery", inverters: "sine", generators: "engine", printers3d: "cube", photo: "camera", action: "actioncam", drones: "drone", phones: "phone", audio: "headphones", speakers: "speaker", wifi: "wifi", gadgets: "watch", apple: "devices", laptops: "laptop", pc: "desktop", pcparts: "chip", monitors: "monitor", tv: "tv", etransport: "scooter", smallhome: "vacuum", consoles: "gamepad", vr: "vr", zpp: "scale", sm: "wrench", sklad: "box", reg: "folder", docs: "doc", "mg-role": "target", "mg-people": "user", "mg-money": "chart", "mg-process": "check", "mg-customer": "search", "mg-conflict": "chat", "mg-burnout": "battery" };
+  var CAT = { pravyla: "list", posluhy: "shield", kasa: "cash", samovyviz: "box", perevirky: "alert", basics: "store", sales: "chat", stations: "battery", inverters: "sine", generators: "engine", printers3d: "cube", photo: "camera", action: "actioncam", drones: "drone", phones: "phone", audio: "headphones", speakers: "speaker", wifi: "wifi", gadgets: "watch", apple: "devices", laptops: "laptop", pc: "desktop", pcparts: "chip", monitors: "monitor", tv: "tv", etransport: "scooter", smallhome: "vacuum", consoles: "gamepad", vr: "vr", zpp: "scale", sm: "wrench", sklad: "box", reg: "folder", docs: "doc", "mg-role": "target", "mg-people": "user", "mg-money": "chart", "mg-process": "check", "mg-customer": "search", "mg-conflict": "chat", "mg-burnout": "battery" };
   window.JB_ICON = function (name, size) {
     var s = size || 24;
     return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.book) + "</svg>";

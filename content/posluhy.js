@@ -1,7 +1,7 @@
 /* Блок: Сервіси і послуги. Джерело: презентація «JustBuy: усі послуги за 5 етапів» (29.12.2026). */
 JB.register({
  "id": "posluhy",
- "title": "Сервіси і послуги: усі за 5 етапів",
+ "title": "Сервіси і послуги",
  "icon": "🛡️",
  "examPerLesson": 2,
  "owner": "Операційний директор",
@@ -10,7 +10,7 @@ JB.register({
  "lessons": [
   {
    "id": "ps-intro",
-   "title": "Чиї послуги ми продаємо",
+   "title": "1. Чиї послуги ми продаємо",
    "minutes": 3,
    "blocks": [
     {
@@ -104,7 +104,7 @@ JB.register({
   },
   {
    "id": "ps-prime",
-   "title": "Етап 1. Prime Service",
+   "title": "2. Prime Service",
    "minutes": 8,
    "blocks": [
     {
@@ -311,7 +311,7 @@ JB.register({
   },
   {
    "id": "ps-techno",
-   "title": "Етап 2. ТехноРятівник",
+   "title": "3. ТехноРятівник",
    "minutes": 5,
    "blocks": [
     {
@@ -433,7 +433,7 @@ JB.register({
   },
   {
    "id": "ps-easy",
-   "title": "Етап 3. Наша Easy Care",
+   "title": "4. Наша Easy Care",
    "minutes": 5,
    "blocks": [
     {
@@ -553,7 +553,7 @@ JB.register({
   },
   {
    "id": "ps-credit",
-   "title": "Етап 4. Оплата частинами і Just Care",
+   "title": "5. Оплата частинами і Just Care",
    "minutes": 7,
    "blocks": [
     {
@@ -724,7 +724,7 @@ JB.register({
   },
   {
    "id": "ps-sell",
-   "title": "Етап 5. Як продавати послуги",
+   "title": "6. Як продавати послуги",
    "minutes": 8,
    "blocks": [
     {

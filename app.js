@@ -106,6 +106,9 @@
   if (user && !user.first) user = null; // старий формат входу
   function fullName(u) { return (u.first + " " + u.last).trim(); }
   var results = load(LS_RES, {});
+  var MOVED_RULES = ["bs-discipline", "bs-dress", "bs-briefing", "bs-clean", "bs-safety", "bs-kpi", "bs-violations"];
+  function migrateRes(o) { if (!o) return o; MOVED_RULES.forEach(function (id) { var k = "basics/" + id, n = "pravyla/" + id; if (o[k] != null && o[n] == null) o[n] = o[k]; }); return o; }
+  migrateRes(results);
   var PASS = function () { return CFG.PASS_PERCENT || 80; };
 
   /* ---------- ролі і видимість ---------- */
@@ -285,7 +288,7 @@
 
   /* ---------- home ---------- */
   var GROUPS = [
-    ["Основи продажу", ["basics", "posluhy", "sales", "kasa"]],
+    ["Основи продажу", ["pravyla", "basics", "posluhy", "sales", "kasa"]],
     ["Посади і процеси", ["sm", "sklad", "samovyviz", "perevirky"]],
     ["Документи і закони", ["zpp"], [["reg", "Регламенти"], ["docs", "Положення і договори"]]],
     ["Енергонезалежність", ["stations", "inverters", "generators"]],
@@ -295,18 +298,20 @@
     ["Дім, розваги, транспорт", ["consoles", "vr", "smallhome", "etransport", "printers3d"]]
   ];
   var SPACES = [
-    { id: "sales", title: "Продажі і клієнт", sub: "Стандарти JustBuy, навички продажу, сервіси і послуги, закон для продавця, тренажер діалогів і план новачка", icon: "chat",
-      groups: [["Стандарти і навички", ["basics", "sales"]], ["Сервіси і послуги", ["posluhy"]], ["Закон для продавця", ["zpp"]]] },
-    { id: "kasa", title: "Каса і замовлення", sub: "Тільки для співробітників магазину: зміна, чек у 1С, оплата, ліміт готівки, повернення, збір замовлень самовивозу, перевірка від контролюючих органів", icon: "doc",
+    { id: "rules", title: "Правила JustBuy", sub: "Для всіх з першого дня: робочий час, вигляд, п'ятихвилинка, чистота, безпека, санкції", icon: "check",
+      groups: [["Правила роботи", ["pravyla"]]] },
+    { id: "sales", title: "Як продавати", sub: "5 етапів продажу, сервіси і послуги, навички, тренажер діалогів", icon: "chat",
+      groups: [["Крок 1. Стандарти продажу", ["basics"]], ["Крок 2. Сервіси і послуги", ["posluhy"]], ["Крок 3. Навички продажу", ["sales"]]] },
+    { id: "kasa", title: "Каса і замовлення", sub: "Тільки для магазину: каса в 1С, замовлення самовивозу, перевірки", icon: "store",
       groups: [["Каса: від А до Я", ["kasa"]], ["Замовлення сайту", ["samovyviz"]], ["Перевірка від контролюючих органів", ["perevirky"]]] },
     { id: "learn", title: "Товари", sub: "Усі категорії техніки: будова, підбір під клієнта, моделі і допродаж", icon: "devices",
       groups: GROUPS.filter(function (g) { return g[0] !== "Основи продажу" && g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
+    { id: "docs", title: "Закони", sub: "Закон про захист прав споживачів: повернення, обмін, гарантія", icon: "scale",
+      groups: [["Закон для продавця", ["zpp"]]] },
     { id: "lead", title: "Школа керівника", sub: "Люди, гроші, процеси: для керівників і тих, хто хоче ними стати", icon: "target",
-      groups: [["Основа", ["mg-role"]], ["Три зони відповідальності", ["mg-people", "mg-money", "mg-process"]], ["Навички керівника", ["mg-customer", "mg-conflict", "mg-burnout"]]] },
-    { id: "docs", title: "Документи", sub: "Закони, регламенти, положення і договори", icon: "doc",
-      groups: [["Закони", ["zpp"]], ["Внутрішні документи", [], [["reg", "Регламенти"], ["docs", "Положення і договори"]]]] }
+      groups: [["Основа", ["mg-role"]], ["Три зони відповідальності", ["mg-people", "mg-money", "mg-process"]], ["Навички керівника", ["mg-customer", "mg-conflict", "mg-burnout"]]] }
   ];
-  var SOON_SPACES = [{ title: "Звіти і цілі", sub: "Плани, прогрес і показники магазину", icon: "chart" }];
+  var SOON_SPACES = [];
   function spaceOf(id) { for (var i = 0; i < SPACES.length; i++) { if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
   function spaceCats(s) { var r = []; s.groups.forEach(function (g) { g[1].forEach(function (id) { var c = cat(id); if (c && canSee(c)) r.push(c); }); }); return r; }
   function groupsHtml(groups) {
@@ -324,7 +329,7 @@
     h += groupsHtml(s.groups);
     if (id === "lead") { var LT = (JB.TRAIN || []).filter(function (t) { return t.lead; }), trd = load("jb_train", {}), ld = LT.filter(function (t) { return trd[t.id] != null; }).length;
       h += '<div class="group"><h2>Практика</h2><div class="grid"><a class="tile" href="#/train/lead"><span class="ic">' + ic("chat", 24) + '</span><b>Тренажер керівника</b><span class="meta">' + LT.length + ' управлінських ситуацій</span><div class="bar"><i style="width:' + (LT.length ? Math.round(ld / LT.length * 100) : 0) + '%"></i></div><span class="meta' + (ld ? "" : " go") + '">' + (ld ? "Пройдено " + ld + " з " + LT.length : "Почати") + '</span></a><a class="tile" href="#/c/mg-money/calc"><span class="ic">' + ic("chart", 24) + '</span><b>Калькулятор продажів</b><span class="meta">ТО = Тр × КОП × СрЧ: що дасть +5% до кожного</span><div class="bar"><i style="width:0"></i></div><span class="meta go">Порахувати</span></a></div></div>'; }
-    if (id === "sales") h += '<div class="group"><h2>Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
+    if (id === "sales") h += '<div class="group"><h2>Крок 4. Практика</h2><div class="grid">' + practiceTiles() + "</div></div>";
     if (id === "learn") {
       var used = {}; s.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); });
       SPACES.forEach(function (o) { o.groups.forEach(function (g) { g[1].forEach(function (x) { used[x] = 1; }); }); });
@@ -357,8 +362,8 @@
     h += '<a class="daily" href="#/review"><span class="ic">' + ic("target", 22) + '</span><span class="t"><b>' + (due ? "Повторення: " + due + " " + (due === 1 ? "питання" : due < 5 ? "питання" : "питань") : dd ? "Питання дня пройдено" : "3 питання дня") + "</b><span>" + (due ? "Питання, де ти помилявся. Повтори, щоб не забути" : dd ? "Завтра будуть нові. Можна пройти ще раз" : "1 хвилина, щоб тримати знання свіжими") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
     h += levelCard(gstate());
     if (isLead()) h += '<a class="space lead" href="#/team"><span class="ic">' + ic("chart", 26) + '</span><span class="t"><b>Команда</b><span>Хто як навчається, найважчі питання, KPI і що оновити в контенті</span><small>Для керівника</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
-    var path = ["basics", "sales", "phones", "stations"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
-    var pathHtml = '<div class="group"><h2>Твій шлях новачка' + (pathT.pct ? ' <span class="pct">' + pathT.pct + "%</span>" : "") + '</h2><p class="sub">Спочатку стандарти і навички продажу, далі головні категорії магазину.</p><div class="path">';
+    var path = ["pravyla", "basics", "posluhy", "sales"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
+    var pathHtml = '<div class="group"><h2>Твій шлях новачка' + (pathT.pct ? ' <span class="pct">' + pathT.pct + "%</span>" : "") + '</h2><p class="sub">Іди по черзі: спершу правила, потім як продавати. Товари вивчаєш після цього.</p><div class="path">';
     path.forEach(function (c, i) {
       var p = catProgress(c), ok = examPassed(c) || p === 100, cls = ok ? " done" : !curSet ? " cur" : "";
       if (!ok && !curSet) curSet = true;
@@ -953,7 +958,7 @@
 
   /* ---------- план новачка ---------- */
   var ONB = [
-    { d: "День 1 · близько 60 хв", t: "Як ми працюємо", items: [["basics", "bs-process"], ["basics", "bs-contact"], ["basics", "bs-needs"], ["basics", "bs-queue"], ["basics", "bs-dress"], ["sales", "sl-open"], ["train", "t-contact"]] },
+    { d: "День 1 · близько 60 хв", t: "Як ми працюємо", items: [["basics", "bs-process"], ["basics", "bs-contact"], ["basics", "bs-needs"], ["basics", "bs-queue"], ["pravyla", "bs-dress"], ["sales", "sl-open"], ["train", "t-contact"]] },
     { d: "День 2 · 30 хв", t: "Презентація і закриття", items: [["basics", "bs-presentation"], ["basics", "bs-addon"], ["basics", "bs-close"], ["train", "t-look"]] },
     { d: "День 3 · 30 хв", t: "Заперечення і сервіси", items: [["sales", "sl-objections"], ["sales", "sl-svc-obj"], ["train", "t-expensive"], ["train", "t-service"], ["train", "t-cheaper"]] },
     { d: "День 4 · 25 хв", t: "Зал, гарантія і закон", items: [["basics", "bs-hall"], ["basics", "bs-services"], ["zpp", "zpp-cheat"], ["train", "t-return"]] },
@@ -1136,7 +1141,7 @@
       r.staff.sort(function (a, b) { return b.lessons - a.lessons; }).forEach(function (u) {
         var days = dd(u), p = Math.round(u.lessons / Math.max(nLessons, 1) * 100);
         var kpi = kc.length && u.kpi ? '<span class="tk">' + kc.map(function (k, n) { return esc(k) + ": " + esc(u.kpi[n] == null || u.kpi[n] === "" ? "—" : u.kpi[n]); }).join(" · ") + "</span>" : "";
-        TEAMRES[u.id] = u;
+        migrateRes(u.res); TEAMRES[u.id] = u;
         x += '<div class="row tm" data-u="' + esc(u.id) + '" role="button" tabindex="0"><span class="avatar sm">' + esc(initials({ first: u.name.split(" ")[0], last: u.name.split(" ")[1] || "" })) + '</span><span class="t"><b>' + esc(u.name) + "</b><span>" + esc(u.role || "") + " · " + u.lessons + " уроків · іспитів " + u.exams + " · тренажер " + u.trainer + " · навички " + u.mentor + "/" + MENTOR.length + "</span>" + kpi + '<div class="bar"><i style="width:' + Math.max(p, u.lessons ? 2 : 0) + '%"></i></div></span><span class="tl' + (days == null || days > 7 ? " late" : "") + '">' + (days == null ? "не почав" : days === 0 ? "сьогодні" : days + " дн.") + "</span></div>";
       });
       x += "</div>";

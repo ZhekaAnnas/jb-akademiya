@@ -396,7 +396,7 @@
     else if (ll) h += '<a class="hero-card" href="#/c/' + lc.id + "/l/" + ll.id + '"><span class="t"><small>Продовжити · ' + esc(lc.title) + "</small><b>" + esc(noEmoji(ll.title)) + '</b></span><span class="go">' + ic("next", 22) + "</span></a>";
     var due = dueKeys().length, dd = load("jb_daily", "") === String(dayN());
     h += '<a class="daily" href="#/review"><span class="ic">' + ic("target", 22) + '</span><span class="t"><b>' + (due ? "Повторення: " + due + " " + (due === 1 ? "питання" : due < 5 ? "питання" : "питань") : dd ? "Питання дня пройдено" : "3 питання дня") + "</b><span>" + (due ? "Питання, де ти помилявся. Повтори, щоб не забути" : dd ? "Завтра будуть нові. Можна пройти ще раз" : "1 хвилина, щоб тримати знання свіжими") + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>";
-    h += chalCard();
+    h += mustCard() + chalCard();
     h += levelCard(gstate());
     if (isLead()) h += '<a class="space lead" href="#/team"><span class="ic">' + ic("chart", 26) + '</span><span class="t"><b>Команда</b><span>Хто як навчається, найважчі питання, KPI і що оновити в контенті</span><small>Для керівника</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     var path = ["pravyla", "basics", "posluhy", "sales"].map(cat).filter(Boolean), curSet = false, pathT = totals(path);
@@ -409,12 +409,13 @@
     pathHtml += "</div></div>";
     var pathDone = path.every(function (c) { return examPassed(c) || catProgress(c) === 100; });
     if (!pathDone) h += pathHtml;
+    h += newsHtml();
     h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
     if (user.checker) h += '<a class="space st-space" href="#/st"><span class="ic">' + ic("check", 26) + '</span><span class="t"><b>Стандарти</b><span>Чек-листи керівника: перевірка продавців і магазину, прогрес</span><small>' + (STD.lists || []).length + ' чек-листи</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     SPACES.slice().sort(function (x, y) { return (mySpace(y) ? 1 : 0) - (mySpace(x) ? 1 : 0); }).forEach(function (s) {
       if (!spaceVisible(s)) return; var cs = spaceCats(s); if (!cs.length && !s.who) return;
       var st = totals(cs);
-      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (mySpace(s) ? "Твій відділ · " : "") + (st.pct ? "Пройдено " + st.pct + "% · " : "") + tema(cs.length) + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
+      h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (mySpace(s) ? "Твій відділ · " : "") + (st.pct ? "Пройдено " + st.pct + "% · " : "") + (cs.length ? tema(cs.length) : "Наповнюється") + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
     });
     SOON_SPACES.forEach(function (s) { h += '<div class="space soon"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + "</span><small>Скоро</small></span></div>"; });
     h += "</div></div>";
@@ -506,7 +507,9 @@
     h += '<div class="btns"><a class="btn" href="#/c/' + c.id + "/q/" + l.id + '">Пройти тест · ' + l.quiz.length + " питань</a>" + (next ? '<a class="btn ghost" href="#/c/' + c.id + "/l/" + next.id + '">Далі: ' + esc(noEmoji(next.title)) + "</a>" : "") + "</div></div>";
     h += heads.length > 1 ? '<aside class="toc"><b>У цьому уроці</b>' + heads.map(function (b, k) { return '<a href="javascript:void 0" data-h="h' + k + '">' + esc(noEmoji(strip(b.v))) + "</a>"; }).join("") + "</aside>" : "";
     h += "</div>";
-    shell(l.title, true, h);
+    shell(l.title, true, h + '<div class="readbar"><i id="rbi"></i></div>');
+    var rbi = document.getElementById("rbi");
+    window.onscroll = function () { if (!document.body.contains(rbi)) { window.onscroll = null; return; } var d = document.documentElement, m = d.scrollHeight - d.clientHeight; rbi.style.width = (m > 0 ? Math.min(100, Math.round(window.scrollY / m * 100)) : 100) + "%"; };
     $app.querySelectorAll(".toc a").forEach(function (a) { a.onclick = function () { var t = document.getElementById(a.getAttribute("data-h")); if (t) t.scrollIntoView({ behavior: "smooth" }); }; });
     annotate($app.querySelector(".lesson"), c);
     bindCopy();
@@ -1653,6 +1656,32 @@
   }
 
   /* ---------- router ---------- */
+  function mustIds() {
+    var r = role();
+    if (/склад|комірник/i.test(r)) return ["pravyla", "sklad"];
+    if (isCC() && !isStore()) return ["pravyla", "basics", "posluhy", "sales"];
+    var base = ["pravyla", "basics", "posluhy", "kasa", "samovyviz", "perevirky"];
+    if (isLead()) base.push("mg-role");
+    if (/сервіс/i.test(r)) base.push("sm");
+    return base;
+  }
+  function mustCats() { return mustIds().map(cat).filter(function (c) { return c && canSee(c); }); }
+  function mustCard() {
+    var cs = mustCats(); if (!cs.length) return "";
+    var ok = cs.filter(examPassed).length; if (ok === cs.length) return "";
+    var nx = cs.filter(function (c) { return !examPassed(c); })[0];
+    return '<a class="must" href="#/must"><span class="ic">' + ic("list", 22) + '</span><span class="t"><small>Обов\'язково для твоєї посади</small><b>Склади ' + cs.length + ' іспитів · готово ' + ok + '</b><span>Далі: ' + esc(nx.title) + '</span><div class="bar"><i style="width:' + Math.round(ok / cs.length * 100) + '%"></i></div></span><span class="chev">' + ic("next", 18) + "</span></a>";
+  }
+  function viewMust() {
+    var cs = mustCats(), ok = cs.filter(examPassed).length;
+    var h = '<div class="hello"><p class="eyebrow">Обов\'язкове навчання</p><h1>Для твоєї посади</h1><p class="sub">' + esc(role() || "Працівник") + ": пройди уроки і склади іспит кожного розділу. Готово " + ok + " з " + cs.length + ".</p></div><div class=\"list\">";
+    cs.forEach(function (c, i) { var p = catProgress(c), ex = examPassed(c); h += '<a class="row" href="#/c/' + c.id + '"><span class="ic">' + cic(c.id, 20) + '</span><span class="t"><b>' + (i + 1) + ". " + esc(c.title) + "</b><span>" + (ex ? "Іспит складено · " + results[bestKey(c.id, "exam")] + "%" : "Уроки " + p + "% · іспит не складено") + "</span></span>" + (ex ? '<span class="badge ok">✓</span>' : "") + '<span class="chev">' + ic("next", 18) + "</span></a>"; });
+    shell("Обов'язкове", true, h + "</div>");
+  }
+  function newsHtml() {
+    var N = (JB.NEWS || []).slice(0, 3); if (!N.length) return "";
+    return '<div class="group"><h2>Нове в Академії</h2><div class="list">' + N.map(function (n) { return '<a class="row" href="' + n.h + '"><span class="t"><b>' + esc(n.t) + "</b><span>" + esc(n.d) + '</span></span><span class="chev">' + ic("next", 18) + "</span></a>"; }).join("") + "</div></div>";
+  }
   function viewCert(id) {
     var c = cat(id); if (!c || !examPassed(c)) return viewHome();
     var r = results[bestKey(c.id, "exam")], d = load("jb_certd", {}); if (!d[id]) { d[id] = new Date().toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }); save("jb_certd", d); }
@@ -1695,6 +1724,7 @@
     if (p[0] === "train") return p[1] === "lead" ? viewTrainList(true) : p[1] ? viewTrain(p[1]) : viewTrainList();
     if (p[0] === "team") return viewTeam();
     if (p[0] === "cert") return viewCert(p[1]);
+    if (p[0] === "must") return viewMust();
     if (p[0] === "health") return isLead() || user.admin ? viewHealth() : viewHome();
     if (p[0] === "c") {
       var c = cat(p[1]); if (!c || !canSee(c)) return viewHome();

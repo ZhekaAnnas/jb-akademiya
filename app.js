@@ -299,9 +299,11 @@
   ];
   var SPACES = [
     { id: "shop", who: "store", title: "Магазин", sub: "Стандарти продажу, продаж і послуги, каса, процеси магазину, сервіс-менеджер, навчання товару", icon: "store",
-      groups: [["Стандарти продажу", ["basics"]], ["Продаж і послуги", ["posluhy", "sales"]], ["Каса", ["kasa"]], ["Процеси магазину", ["samovyviz", "perevirky", "sklad"]], ["Сервіс-менеджер", ["sm"]], ["Навчання товару", [], [], [["#/s/learn", "devices", "Усі товари", "Будова, підбір під клієнта, моделі і допродаж"]]]] },
+      groups: [["Стандарти продажу", ["basics"]], ["Продаж і послуги", ["posluhy", "sales"]], ["Каса", ["kasa"]], ["Процеси магазину", ["samovyviz", "perevirky"]], ["Сервіс-менеджер", ["sm"]], ["Навчання товару", [], [], [["#/s/learn", "devices", "Усі товари", "Будова, підбір під клієнта, моделі і допродаж"]]]] },
     { id: "cc", who: "cc", title: "Кол-центр", sub: "Стандарти роботи на лінії, продаж і послуги, оплата частинами, навчання товару", icon: "chat",
       groups: [["Стандарти продажу", ["basics"]], ["Продаж і послуги", ["posluhy", "sales"]], ["Навчання товару", [], [], [["#/s/learn", "devices", "Усі товари", "Будова, підбір під клієнта, моделі і допродаж"]]]] },
+    { id: "wh", who: "wh", title: "Склад", sub: "Окремий підрозділ: приймання, зберігання, відвантаження, інвентаризація", icon: "box",
+      groups: [["Процеси складу", ["sklad"]], ["Навчання товару", [], [], [["#/s/learn", "devices", "Усі товари", "Будова, підбір під клієнта, моделі і допродаж"]]]] },
     { id: "learn", title: "Товари", sub: "Усі категорії техніки: будова, підбір під клієнта, моделі і допродаж", icon: "devices",
       groups: GROUPS.filter(function (g) { return g[0] !== "Основи продажу" && g[0] !== "Посади і процеси" && g[0] !== "Документи і закони"; }) },
     { id: "rules", title: "Правила і закони", sub: "Для всіх: правила роботи в JustBuy і закон про захист прав споживачів", icon: "check",
@@ -312,7 +314,7 @@
   var SPACE_ALIAS = { kasa: "shop", docs: "rules" };
   function isCC() { return /оператор|кол-центр|колцентр|контакт-центр/i.test(role()); }
   function spaceVisible(s) { return true; }
-  function mySpace(s) { return s.who === "store" ? isStore() : s.who === "cc" ? isCC() : false; }
+  function mySpace(s) { return s.who === "store" ? isStore() : s.who === "cc" ? isCC() : s.who === "wh" ? /склад|комірник/i.test(role()) : false; }
   var LAST_SPACE = "";
   var SOON_SPACES = [];
   function spaceOf(id) { var ls = SPACES.filter(function (x) { return x.id === LAST_SPACE && spaceVisible(x) && x.groups.some(function (g) { return g[1].indexOf(id) >= 0; }); })[0]; if (ls) return ls; var own = SPACES.filter(function (x) { return mySpace(x) && x.groups.some(function (g) { return g[1].indexOf(id) >= 0; }); })[0]; if (own) return own; for (var i = 0; i < SPACES.length; i++) { if (!spaceVisible(SPACES[i])) continue; if (SPACES[i].groups.some(function (g) { return g[1].indexOf(id) >= 0; })) return SPACES[i]; } return SPACES[0]; }
@@ -320,7 +322,8 @@
   function groupsHtml(groups) {
     var h = "";
     groups.forEach(function (g) {
-      var cs = g[1].map(cat).filter(function (c) { return c && canSee(c); }), soon = g[2] || [], links = g[3] || [];
+      var cs = g[1].map(cat).filter(function (c) { return c && canSee(c); }), links = g[3] || [];
+      var soon = (g[2] || []).concat(g[1].map(cat).filter(function (c) { return c && c.draft && !canSee(c) && !(c.store && !isStore()); }).map(function (c) { return [c.id, c.title]; }));
       if (!cs.length && !soon.length && !links.length) return;
       h += '<div class="group"><h2>' + esc(g[0]) + '</h2><div class="grid">' + cs.map(tile).join("") + links.map(function (l) { return '<a class="tile" href="' + l[0] + '"><span class="ic">' + ic(l[1], 24) + "</span><b>" + esc(l[2]) + '</b><span class="meta">' + esc(l[3]) + '</span><div class="bar"><i style="width:0"></i></div><span class="meta go">Відкрити</span></a>'; }).join("") + soon.map(function (s) { return '<div class="tile soon"><span class="ic">' + cic(s[0], 24) + "</span><b>" + esc(s[1]) + '</b><span class="meta">Скоро</span></div>'; }).join("") + "</div></div>";
     });
@@ -381,7 +384,7 @@
     h += '<div class="group"><h2>Розділи</h2><div class="spaces">';
     if (user.checker) h += '<a class="space st-space" href="#/st"><span class="ic">' + ic("check", 26) + '</span><span class="t"><b>Стандарти</b><span>Чек-листи керівника: перевірка продавців і магазину, прогрес</span><small>' + (STD.lists || []).length + ' чек-листи</small></span><span class="chev">' + ic("next", 20) + "</span></a>";
     SPACES.slice().sort(function (x, y) { return (mySpace(y) ? 1 : 0) - (mySpace(x) ? 1 : 0); }).forEach(function (s) {
-      if (!spaceVisible(s)) return; var cs = spaceCats(s); if (!cs.length) return;
+      if (!spaceVisible(s)) return; var cs = spaceCats(s); if (!cs.length && !s.who) return;
       var st = totals(cs);
       h += '<a class="space" href="#/s/' + s.id + '"><span class="ic">' + ic(s.icon, 26) + '</span><span class="t"><b>' + esc(s.title) + "</b><span>" + esc(s.sub) + '</span><small>' + (mySpace(s) ? "Твій відділ · " : "") + (st.pct ? "Пройдено " + st.pct + "% · " : "") + tema(cs.length) + '</small>' + (st.pct ? '<div class="bar"><i style="width:' + st.pct + '%"></i></div>' : "") + '</span><span class="chev">' + ic("next", 20) + "</span></a>";
     });
